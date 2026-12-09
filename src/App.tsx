@@ -11,9 +11,16 @@ const SAVE_KEY = "veilword-save-v1";
 type T = ReturnType<typeof makeT>;
 type Save = { g: G.Game; timers: boolean; unlocked: string };
 
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null; // storage can be unavailable (private mode, sandboxed frames)
+  }
+}
 function readSave(): Save | null {
   try {
-    return JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null");
+    return JSON.parse(readStored(SAVE_KEY) ?? "null");
   } catch {
     return null;
   }
@@ -305,7 +312,7 @@ function Reveal({ g, t, onNext }: { g: G.Game; t: T; onNext: () => void }) {
 
 export default function App() {
   const [lang, setLangState] = useState<Lang>(() => {
-    const saved = localStorage.getItem("lang");
+    const saved = readStored("lang");
     return saved === "ko" || saved === "en" ? saved : navigator.language.startsWith("ko") ? "ko" : "en";
   });
   const [g, setG] = useState<G.Game | null>(null);
@@ -318,7 +325,11 @@ export default function App() {
   const t = makeT(lang);
 
   const setLang = (l: Lang) => {
-    localStorage.setItem("lang", l);
+    try {
+      localStorage.setItem("lang", l);
+    } catch {
+      // not saved; the choice still applies for this session
+    }
     setLangState(l);
   };
   useEffect(() => {
