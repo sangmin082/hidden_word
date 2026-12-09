@@ -18,19 +18,23 @@ export function loadModel(lang: Lang): Promise<Model> {
     const base = `${import.meta.env.BASE_URL}vectors/${lang}`;
     const [wordsRes, binRes] = await Promise.all([fetch(`${base}.words.txt`), fetch(`${base}.bin`)]);
     if (!wordsRes.ok || !binRes.ok) throw new Error("vector files missing");
-    const words = (await wordsRes.text()).split("\n");
-    const vec = new Int8Array(await binRes.arrayBuffer());
-    const norms = new Float32Array(words.length);
-    for (let i = 0; i < words.length; i++) {
-      let s = 0;
-      for (let d = i * DIM, e = d + DIM; d < e; d++) s += vec[d] * vec[d];
-      norms[i] = Math.sqrt(s) || 1;
-    }
-    return { words, index: new Map(words.map((w, i) => [w, i])), vec, norms };
+    return buildModel(await wordsRes.text(), await binRes.arrayBuffer());
   })().catch((e) => {
     delete cache[lang];
     throw e;
   }));
+}
+
+export function buildModel(wordList: string, buffer: ArrayBuffer): Model {
+  const words = wordList.split("\n");
+  const vec = new Int8Array(buffer);
+  const norms = new Float32Array(words.length);
+  for (let i = 0; i < words.length; i++) {
+    let s = 0;
+    for (let d = i * DIM, e = d + DIM; d < e; d++) s += vec[d] * vec[d];
+    norms[i] = Math.sqrt(s) || 1;
+  }
+  return { words, index: new Map(words.map((w, i) => [w, i])), vec, norms };
 }
 
 export const normalize = (w: string) => w.trim().toLowerCase().replace(/\s+/g, "");
@@ -43,8 +47,8 @@ function cosine(m: Model, i: number, j: number) {
   return s / (m.norms[i] * m.norms[j]);
 }
 
-/** Maps a cosine to the 0–100 score shown to players. */
-const toPercent = (cos: number) => Math.round(100 * Math.pow(Math.min(1, Math.max(0, cos)), 0.6));
+/** Maps a cosine to the 0–100 score shown to players; unrelated words sit near cosine 0.1. */
+const toPercent = (cos: number) => Math.round(100 * Math.pow(Math.min(1, Math.max(0, (cos - 0.1) / 0.9)), 0.6));
 
 /** Similarity score (0–100) between two words, or null when a word is unknown. */
 export function similarity(m: Model, a: string, b: string): number | null {

@@ -1,11 +1,31 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { botStep } from "./bot";
 import * as G from "./game";
 import { makeT, rulesBody } from "./i18n";
 import { type Lang, type Model, loadModel } from "./sim";
 
 const HINT_SECONDS = 15 * 60;
 const GUESS_SECONDS = 5 * 60;
+const BOT_DELAY_MS = 900;
+const SAVE_KEY = "veilword-save-v1";
 type T = ReturnType<typeof makeT>;
+type Save = { g: G.Game; timers: boolean; unlocked: string };
+
+function readSave(): Save | null {
+  try {
+    return JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+function writeSave(save: Save | null) {
+  try {
+    if (save) localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    else localStorage.removeItem(SAVE_KEY);
+  } catch {
+    // Storage can be unavailable (private mode); the game still works without saving.
+  }
+}
 
 function Timer({ seconds, onExpire }: { seconds: number; onExpire: () => void }) {
   const [left, setLeft] = useState(seconds);
@@ -80,18 +100,27 @@ function ScoreList({ g, t }: { g: G.Game; t: T }) {
   );
 }
 
-function Home({ lang, setLang, onStart, t }: { lang: Lang; setLang: (l: Lang) => void; onStart: (names: string[], timers: boolean) => Promise<void>; t: T }) {
-  const [names, setNames] = useState(["", "", ""]);
+type Seat = { name: string; bot: boolean };
+
+function Home({ lang, setLang, onStart, onResume, t }: { lang: Lang; setLang: (l: Lang) => void; onStart: (seats: Seat[], timers: boolean) => Promise<void>; onResume?: () => Promise<void>; t: T }) {
+  const [seats, setSeats] = useState<Seat[]>([
+    { name: "", bot: false },
+    { name: "", bot: true },
+    { name: "", bot: true },
+  ]);
   const [timers, setTimers] = useState(true);
   const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
-  const start = async () => {
+  const run = async (action: () => Promise<void>) => {
     setStatus("loading");
     try {
-      await onStart(names.map((n, i) => n.trim() || t("playerN", { n: i + 1 })), timers);
+      await action();
     } catch {
       setStatus("failed");
     }
   };
+  const label = (s: Seat, i: number) => t(s.bot ? "botN" : "playerN", { n: i + 1 });
+  const start = () => run(() => onStart(seats.map((s, i) => ({ ...s, name: s.name.trim() || label(s, i) })), timers));
+  const edit = (i: number, patch: Partial<Seat>) => setSeats(seats.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   return (
     <main className="screen">
       <header className="hero">
@@ -108,23 +137,22 @@ function Home({ lang, setLang, onStart, t }: { lang: Lang; setLang: (l: Lang) =>
           ))}
         </div>
         <label className="label">{t("players")}</label>
-        {names.map((n, i) => (
+        {seats.map((s, i) => (
           <div className="row" key={i}>
-            <input
-              value={n}
-              maxLength={12}
-              placeholder={t("playerN", { n: i + 1 })}
-              onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
-            />
-            {names.length > 2 && (
-              <button className="icon" aria-label="remove" onClick={() => setNames(names.filter((_, j) => j !== i))}>
+            <button className={`icon ${s.bot ? "on" : ""}`} aria-label={t("toggleBot")} aria-pressed={s.bot} onClick={() => edit(i, { bot: !s.bot })}>
+              {s.bot ? "🤖" : "🙂"}
+            </button>
+            <input value={s.name} maxLength={12} placeholder={label(s, i)} onChange={(e) => edit(i, { name: e.target.value })} />
+            {seats.length > 2 && (
+              <button className="icon" aria-label="remove" onClick={() => setSeats(seats.filter((_, j) => j !== i))}>
                 ×
               </button>
             )}
           </div>
         ))}
-        {names.length < G.MAX_PLAYERS && (
-          <button className="btn ghost" onClick={() => setNames([...names, ""])}>
+        <p className="muted">{t("botNote")}</p>
+        {seats.length < G.MAX_PLAYERS && (
+          <button className="btn ghost" onClick={() => setSeats([...seats, { name: "", bot: true }])}>
             {t("addPlayer")}
           </button>
         )}
@@ -134,9 +162,15 @@ function Home({ lang, setLang, onStart, t }: { lang: Lang; setLang: (l: Lang) =>
         </label>
       </section>
       {status === "failed" && <p className="error">{t("loadFail")}</p>}
-      <button className="btn primary" disabled={status === "loading"} onClick={start}>
+      {seats.every((s) => s.bot) && <p className="error">{t("needHuman")}</p>}
+      <button className="btn primary" disabled={status === "loading" || seats.every((s) => s.bot)} onClick={start}>
         {status === "loading" ? t("loading") : t("start")}
       </button>
+      {onResume && status !== "loading" && (
+        <button className="btn" onClick={() => run(onResume)}>
+          {t("resume")}
+        </button>
+      )}
     </main>
   );
 }
@@ -278,6 +312,8 @@ export default function App() {
   const [model, setModel] = useState<Model | null>(null);
   const [timers, setTimers] = useState(true);
   const [unlocked, setUnlocked] = useState("");
+  const [saved, setSaved] = useState<Save | null>(readSave);
+  const [confirmQuit, setConfirmQuit] = useState(false);
   const [modal, setModal] = useState<"rules" | "scores" | null>(null);
   const t = makeT(lang);
 
@@ -291,27 +327,56 @@ export default function App() {
     loadModel(lang).catch(() => {}); // warm up; errors surface when starting a game
   }, [lang]);
 
+  // Keep the game across app restarts, and let bots take their moves.
+  useEffect(() => {
+    if (!g) return;
+    const save = g.stage === "final" ? null : { g, timers, unlocked };
+    writeSave(save);
+    setSaved(save);
+  }, [g, timers, unlocked]);
+  useEffect(() => {
+    const next = g && model && botStep(g, model);
+    if (!next) return;
+    const id = setTimeout(() => setG(next), BOT_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [g, model]);
+
   if (!g || !model) {
     return (
       <Home
         lang={lang}
         setLang={setLang}
         t={t}
-        onStart={async (names, useTimers) => {
+        onStart={async (seats, useTimers) => {
           setModel(await loadModel(lang));
           setTimers(useTimers);
           setUnlocked("");
-          setG(G.newGame(names, lang));
+          setG(G.newGame(seats, lang));
         }}
+        onResume={
+          saved
+            ? async () => {
+                setModel(await loadModel(saved.g.lang));
+                setTimers(saved.timers);
+                setUnlocked(saved.unlocked);
+                setG(saved.g);
+              }
+            : undefined
+        }
       />
     );
   }
 
   const setter = G.setterOf(g);
   const turn = `${g.round}-${g.setterPos}`;
+  const botTurn = botStep(g, model) !== null;
+  // With a single human there is nobody to hide the screen from.
+  const shared = g.players.filter((p) => !p.bot).length > 1;
   // Screens only one player may see are gated behind a "pass the device" step.
   const secret: { key: string; holder: number } | null =
-    g.stage === "draft"
+    botTurn
+      ? null
+      : g.stage === "draft"
       ? { key: `draft-${g.pos}`, holder: g.order[g.pos] }
       : g.stage === "choose" || g.stage === "hints"
         ? { key: `set-${turn}-${g.stage === "choose" ? 1 : g.phase}`, holder: setter }
@@ -320,7 +385,15 @@ export default function App() {
           : null;
 
   let body: ReactNode;
-  if (secret && secret.key !== unlocked) {
+  if (botTurn) {
+    const actor = g.stage === "draft" ? g.order[g.pos] : g.stage === "guess" ? G.guessersOf(g)[g.pos] : setter;
+    body = (
+      <div className="pass">
+        <div className="bot-face">🤖</div>
+        <h2>{t("botThinking", { name: g.players[actor].name })}</h2>
+      </div>
+    );
+  } else if (shared && secret && secret.key !== unlocked) {
     const name = g.players[secret.holder].name;
     body = (
       <div className="pass">
@@ -397,7 +470,7 @@ export default function App() {
   } else if (g.stage === "hints") {
     body = (
       <Hints
-        key={secret!.key}
+        key={`set-${turn}-${g.phase}`}
         g={g}
         t={t}
         timers={timers}
@@ -424,7 +497,7 @@ export default function App() {
       </>
     );
   } else if (g.stage === "guess") {
-    body = <GuessForm key={secret!.key} g={g} t={t} timers={timers} onSubmit={(words) => setG(G.submitGuess(g, words))} />;
+    body = <GuessForm key={`guess-${turn}-${g.phase}-${g.pos}`} g={g} t={t} timers={timers} onSubmit={(words) => setG(G.submitGuess(g, words))} />;
   } else if (g.stage === "reveal") {
     body = <Reveal g={g} t={t} onNext={() => setG(G.afterReveal(g))} />;
   } else {
@@ -474,18 +547,27 @@ export default function App() {
         </Modal>
       )}
       {modal === "scores" && (
-        <Modal title={t("scores")} onClose={() => setModal(null)} t={t}>
+        <Modal
+          title={t("scores")}
+          t={t}
+          onClose={() => {
+            setConfirmQuit(false);
+            setModal(null);
+          }}
+        >
           <ScoreList g={g} t={t} />
           <button
             className="btn ghost danger"
             onClick={() => {
-              if (confirm(t("quitConfirm"))) {
-                setModal(null);
-                setG(null);
-              }
+              if (!confirmQuit) return setConfirmQuit(true);
+              setConfirmQuit(false);
+              setModal(null);
+              writeSave(null);
+              setSaved(null);
+              setG(null);
             }}
           >
-            {t("quit")}
+            {confirmQuit ? t("quitConfirm") : t("quit")}
           </button>
         </Modal>
       )}

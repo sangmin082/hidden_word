@@ -1,26 +1,26 @@
 # Veilword · 베일워드
 
-단어 유사도를 이용해 자기 단어를 숨기고 상대의 단어를 맞히는 2~6인용 패스 앤 플레이 파티 게임입니다. 한국어와 영어를 지원합니다.
-A pass-and-play party game for 2–6 players about hiding a word behind similarity scores. Korean and English.
+단어 유사도를 이용해 자기 단어를 숨기고 상대의 단어를 맞히는 2~6인용 패스 앤 플레이 파티 게임입니다. 봇을 섞어 혼자서도 할 수 있고, 한국어와 영어를 지원합니다.
+A pass-and-play party game for 2–6 players about hiding a word behind similarity scores. Add bots to play solo. Korean and English.
 
 ## 실행 / Run
 
 ```bash
 npm install
 npm run dev        # 브라우저에서 개발 / develop in the browser
+npm test           # 규칙·유사도·봇 테스트 / rules, similarity and bot tests
 npm run build      # dist/ 에 빌드 / production build
 ```
 
-## iOS · Android 앱 / Native apps
+## iOS 빌드와 배포 / iOS build and release
 
-웹 빌드를 [Capacitor](https://capacitorjs.com)로 감쌉니다. `capacitor.config.json`의 `appId`를 본인 번들 ID로 바꾼 뒤:
+맥 없이 GitHub Actions로 빌드합니다. 자세한 내용은 [docs/RELEASE.md](docs/RELEASE.md).
+Built on GitHub Actions, no Mac needed; see [docs/RELEASE.md](docs/RELEASE.md).
 
-```bash
-npx cap add ios        # 최초 1회, macOS + Xcode 필요 / once, needs macOS + Xcode
-npm run ios            # 빌드 → 동기화 → Xcode 열기
-npx cap add android    # 최초 1회 / once
-npm run android
-```
+- `iOS` 워크플로: 푸시마다 테스트, 웹 빌드, 서명 없는 앱 빌드
+- `TestFlight` 워크플로: Actions 탭에서 Run workflow 또는 `v*` 태그 푸시
+
+웹 빌드는 [Capacitor](https://capacitorjs.com)로 감싸며, iOS 프로젝트는 `ios/`에 있습니다. 맥에서 직접 열려면 `npm run ios`.
 
 ## 구조 / Layout
 
@@ -28,10 +28,13 @@ npm run android
 | --- | --- |
 | `src/game.ts` | 게임 규칙 (순수 함수) / game rules as pure functions |
 | `src/sim.ts` | 유사도 엔진 / similarity engine |
+| `src/bot.ts` | 봇 / computer players |
 | `src/App.tsx` | 화면 / screens |
 | `src/i18n.ts` | 한·영 문구 / UI strings |
 | `src/pools.json` | 봉투에 들어가는 명사 / nouns dealt into envelopes |
 | `public/vectors/` | 압축된 단어 벡터 / compact word vectors |
+| `tests/` | 테스트 / tests |
+| `ios/`, `fastlane/`, `scripts/` | iOS 프로젝트와 배포 / iOS project and release |
 | `tools/build_vectors.py` | 벡터 파일 생성 스크립트 / builds the vector files |
 
 ## 유사도 / Similarity

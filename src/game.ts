@@ -10,7 +10,7 @@ export const HAND_SIZE = 5;
 export const ENVELOPES = 6;
 export const MAX_PLAYERS = ENVELOPES;
 
-export type Player = { name: string; hand: string[]; used: string[]; score: number; chances: number };
+export type Player = { name: string; bot: boolean; hand: string[]; used: string[]; score: number; chances: number };
 export type Clue = { word: string; pct: number; phase: number; auto: boolean };
 export type Guess = { player: number; words: string[] };
 export type Award = { player: number; points: number };
@@ -55,12 +55,12 @@ function shuffle<T>(items: T[]): T[] {
   return a;
 }
 
-export function newGame(names: string[], lang: Lang): Game {
+export function newGame(seats: { name: string; bot: boolean }[], lang: Lang): Game {
   const words = shuffle(pools[lang]);
   return {
     lang,
-    players: names.map((name) => ({ name, hand: [], used: [], score: 0, chances: 1 })),
-    order: shuffle(names.map((_, i) => i)),
+    players: seats.map((seat) => ({ ...seat, hand: [], used: [], score: 0, chances: 1 })),
+    order: shuffle(seats.map((_, i) => i)),
     envelopes: Array.from({ length: ENVELOPES }, (_, i) => words.slice(i * HAND_SIZE, (i + 1) * HAND_SIZE)),
     taken: Array(ENVELOPES).fill(false),
     stage: "order",
