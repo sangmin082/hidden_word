@@ -108,3 +108,28 @@ input:focus-visible { border-color: var(--accent); }
 .bot-face { font-size: 64px; animation: bob 0.9s ease-in-out infinite alternate; }
 @keyframes bob { from { transform: translateY(-4px); } to { transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .bot-face { animation: none; } }
+.screen > .grow { flex: 1; }
+.mode { display: flex; gap: 14px; align-items: center; text-align: left; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+.mode:active:not(:disabled) { transform: scale(0.98); }
+.mode:disabled { opacity: 0.5; }
+.mode b { display: block; font-size: 18px; }
+.mode small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.mode-icon { font-size: 30px; width: 44px; text-align: center; }
+.waiting { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 8px; text-align: center; color: var(--muted); }
+.dots { display: flex; gap: 6px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pulse 1s ease-in-out infinite alternate; }
+.dots i:nth-child(2) { animation-delay: 0.2s; }
+.dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes pulse { from { opacity: 0.25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
+.scores li.me { font-weight: 700; }
+.scores li.me .rank { background: var(--accent); color: #fff; }
+.code { font-size: 40px; font-weight: 800; letter-spacing: 6px; font-variant-numeric: tabular-nums; color: var(--accent); }
+.card.center { align-items: center; text-align: center; }
+.code-input { text-transform: uppercase; letter-spacing: 4px; font-weight: 700; }
+.host-tag { margin-left: 8px; font-size: 12px; font-style: normal; color: var(--accent); }
+.icon.small { width: 32px; height: 32px; font-size: 16px; }
+.latest { border-color: var(--accent); }
+.progress { height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
+.tut-art { font-size: 44px; text-align: center; padding: 24px 0; }

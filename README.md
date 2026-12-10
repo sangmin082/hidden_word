@@ -1,7 +1,15 @@
 # Veilword · 베일워드
 
-단어 유사도를 이용해 자기 단어를 숨기고 상대의 단어를 맞히는 2~6인용 패스 앤 플레이 파티 게임입니다. 봇을 섞어 혼자서도 할 수 있고, 한국어와 영어를 지원합니다.
-A pass-and-play party game for 2–6 players about hiding a word behind similarity scores. Add bots to play solo. Korean and English.
+단어 유사도를 이용해 자기 단어를 숨기고 상대의 단어를 맞히는 파티 게임입니다. 한국어와 영어를 지원합니다.
+A party game about hiding a word behind similarity scores. Korean and English.
+
+| 모드 / Mode | |
+| --- | --- |
+| 혼자하기 / Solo | 숨은 단어에 95% 이상 가까운 단어 찾기 / find a word 95% or closer to a secret word |
+| 한 기기로 / One device | 기기를 돌려 가며 2~6명, 봇 추가 가능 / pass-and-play for 2–6, with optional bots |
+| 온라인 방 / Online room | 방 코드로 각자 기기에서 / everyone on their own device, joined by a room code |
+
+처음 실행하면 튜토리얼이 열립니다. / A tutorial opens on first launch.
 
 ## 실행 / Run
 
@@ -29,7 +37,9 @@ Built on GitHub Actions, no Mac needed; see [docs/RELEASE.md](docs/RELEASE.md).
 | `src/game.ts` | 게임 규칙 (순수 함수) / game rules as pure functions |
 | `src/sim.ts` | 유사도 엔진 / similarity engine |
 | `src/bot.ts` | 봇 / computer players |
-| `src/App.tsx` | 화면 / screens |
+| `src/Play.tsx`, `src/Solo.tsx`, `src/Online.tsx`, `src/Tutorial.tsx` | 화면 / screens |
+| `src/net.ts`, `server/` | 방 코드 연결과 릴레이 서버 / room connection and relay server |
+| `src/App.tsx` | 홈과 모드 전환 / home and mode switching |
 | `src/i18n.ts` | 한·영 문구 / UI strings |
 | `src/pools.json` | 봉투에 들어가는 명사 / nouns dealt into envelopes |
 | `public/vectors/` | 압축된 단어 벡터 / compact word vectors |
@@ -37,9 +47,18 @@ Built on GitHub Actions, no Mac needed; see [docs/RELEASE.md](docs/RELEASE.md).
 | `ios/`, `fastlane/`, `scripts/` | iOS 프로젝트와 배포 / iOS project and release |
 | `tools/build_vectors.py` | 벡터 파일 생성 스크립트 / builds the vector files |
 
+## 온라인 방 / Online rooms
+
+방장의 기기가 게임을 진행하고, 서버는 메시지를 전달만 합니다.
+The host's device runs the game; the server only relays messages.
+
+- 기본 서버는 다른 게임들과 함께 쓰는 릴레이(`sangmin082/reverse_chess`의 `server/`)이며 **방당 2명**입니다. 봇을 더해 인원을 채울 수 있습니다.
+- **3~6명**이 온라인으로 하려면 이 저장소의 `server/`를 배포하고(`render.yaml`: Render → New → Blueprint) `src/online-config.ts`의 `SERVER_URL`을 그 주소로 바꿉니다.
+- The default server is the relay shared with the other games and seats **2 players per room**. For **3–6**, deploy `server/` (see `render.yaml`) and point `SERVER_URL` in `src/online-config.ts` at it.
+
 ## 유사도 / Similarity
 
-유사도는 기기 안에서 계산되며 서버나 API 키가 필요 없습니다. [fastText](https://fasttext.cc/docs/en/crawl-vectors.html) 사전 학습 벡터(CC BY-SA 3.0)에서 자주 쓰이는 단어(한국어 9만, 영어 6만)를 골라 100차원 int8로 줄였고, 코사인 유사도를 0~100% 점수로 바꿔 보여 줍니다.
+유사도는 기기 안에서 계산되며 서버나 API 키가 필요 없습니다. [fastText](https://fasttext.cc/docs/en/crawl-vectors.html) 사전 학습 벡터(CC BY-SA 3.0)에서 자주 쓰이는 단어(한국어 9만, 영어 6만)를 골라 100차원 int8로 줄였고, 점수는 숨긴 단어마다 그 단어의 이웃을 기준으로 매겨서, 가장 가까운 단어 15개쯤이 95% 이상이 됩니다.
 
 벡터를 다시 만들려면 / to rebuild the vectors:
 

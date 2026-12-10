@@ -1,0 +1,11 @@
+# Render.com 배포 설정 — 방 코드 릴레이 서버 (3~6인 온라인에 필요)
+# 사용법: render.com → New → Blueprint → 이 저장소 연결 → 배포
+# 배포 후 src/online-config.ts 의 SERVER_URL 을 wss://<서비스 이름>.onrender.com 으로 바꾼다.
+services:
+  - type: web
+    name: veilword-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node index.js
