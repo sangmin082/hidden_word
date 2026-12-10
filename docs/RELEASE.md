@@ -39,3 +39,7 @@
 웹 앱(Vite + React)을 Capacitor로 감싼 앱입니다. 워크플로가 `npm run build` → `npx cap sync ios`로 웹 빌드를 `ios/` 프로젝트에 넣은 뒤 Xcode로 빌드합니다. `ios/App/App/public`은 빌드 때마다 새로 만들어지므로 저장소에 넣지 않습니다.
 
 앱 이름은 `ios/App/App/Info.plist`의 `CFBundleDisplayName`, 번들 ID는 `fastlane/Appfile`과 `capacitor.config.json`, 아이콘은 `python3 scripts/icon.py`로 바꿉니다.
+
+## 테스터
+
+`TestFlight` 워크플로는 업로드 뒤에 App Store Connect 팀의 계정 소유자와 관리자를 내부 테스터 그룹("Internal")에 넣습니다. 이 그룹은 새 빌드를 자동으로 받습니다. 빌드 없이 테스터만 설정하려면 `Testers` 워크플로를 실행합니다.

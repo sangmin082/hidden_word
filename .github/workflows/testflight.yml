@@ -77,6 +77,11 @@ jobs:
           BUILD_NUMBER: ${{ steps.asc.outputs.build_number }}
         run: bundle exec fastlane beta
 
+      # 계정 소유자·관리자를 내부 테스터 그룹에 넣는다(이미 있으면 그대로 둔다).
+      - name: Add internal testers
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" scripts/testers.py --bundle-id "$BUNDLE_ID"
+
       - name: Summary
         run: |
           echo "## TestFlight 업로드 완료" >> "$GITHUB_STEP_SUMMARY"
