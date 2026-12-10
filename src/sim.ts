@@ -2,13 +2,13 @@
 export type Lang = "ko" | "en";
 
 export type Model = {
+  dim: number;
   words: string[];
   index: Map<string, number>;
   vec: Int8Array;
   norms: Float32Array;
 };
 
-const DIM = 100;
 /** Only reasonably common words are offered as automatic clues. */
 const CLUE_CANDIDATES = 20000;
 const cache: Partial<Record<Lang, Promise<Model>>> = {};
@@ -28,22 +28,23 @@ export function loadModel(lang: Lang): Promise<Model> {
 export function buildModel(wordList: string, buffer: ArrayBuffer): Model {
   const words = wordList.split("\n");
   const vec = new Int8Array(buffer);
+  const dim = vec.length / words.length;
   const norms = new Float32Array(words.length);
   for (let i = 0; i < words.length; i++) {
     let s = 0;
-    for (let d = i * DIM, e = d + DIM; d < e; d++) s += vec[d] * vec[d];
+    for (let d = i * dim, e = d + dim; d < e; d++) s += vec[d] * vec[d];
     norms[i] = Math.sqrt(s) || 1;
   }
-  return { words, index: new Map(words.map((w, i) => [w, i])), vec, norms };
+  return { dim, words, index: new Map(words.map((w, i) => [w, i])), vec, norms };
 }
 
 export const normalize = (w: string) => w.trim().toLowerCase().replace(/\s+/g, "");
 
 function cosine(m: Model, i: number, j: number) {
   let s = 0;
-  const a = i * DIM;
-  const b = j * DIM;
-  for (let d = 0; d < DIM; d++) s += m.vec[a + d] * m.vec[b + d];
+  const a = i * m.dim;
+  const b = j * m.dim;
+  for (let d = 0; d < m.dim; d++) s += m.vec[a + d] * m.vec[b + d];
   return s / (m.norms[i] * m.norms[j]);
 }
 

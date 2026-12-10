@@ -211,8 +211,8 @@ export default function Online({ lang, t, onExit }: { lang: Lang; t: T; onExit: 
               <li key={i} className={(host ? i === 0 : s.conn === myConn) ? "me" : ""}>
                 <span className="rank">{i + 1}</span>
                 <span className="grow">
-                  {s.bot ? "🤖 " : ""}
                   {s.name}
+                  {s.bot && <em className="badge">{t("kindBot")}</em>}
                   {i === 0 && <em className="host-tag">{t("hostTag")}</em>}
                 </span>
                 {host && s.bot && (

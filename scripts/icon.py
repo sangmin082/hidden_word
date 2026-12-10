@@ -3,20 +3,20 @@
 import pathlib
 from PIL import Image, ImageDraw
 
-CREAM, TEAL, AMBER, TRACK, INK = (244, 239, 230), (15, 118, 110), (217, 119, 6), (226, 217, 200), (29, 42, 47)
+PAPER, INK, BLUE, HOT, TRACK = (255, 255, 255), (17, 17, 19), (59, 91, 219), (232, 89, 12), (228, 228, 233)
 S = 4  # 슈퍼샘플링
 N = 1024 * S
 
 
 def icon():
-    img = Image.new("RGB", (N, N), TEAL)
+    img = Image.new("RGB", (N, N), INK)
     d = ImageDraw.Draw(img)
     m = 150 * S
-    d.rounded_rectangle([m, m, N - m, N - m], radius=110 * S, fill=CREAM)
+    d.rounded_rectangle([m, m, N - m, N - m], radius=110 * S, fill=PAPER)
     left, right = m + 90 * S, N - m - 90 * S
     h, gap = 76 * S, 58 * S
     top = (N - (4 * h + 3 * gap)) // 2
-    for i, (frac, color) in enumerate([(0.42, TEAL), (0.63, TEAL), (0.92, AMBER)]):
+    for i, (frac, color) in enumerate([(0.42, BLUE), (0.63, BLUE), (0.92, HOT)]):
         y = top + i * (h + gap)
         d.rounded_rectangle([left, y, right, y + h], radius=h // 2, fill=TRACK)
         d.rounded_rectangle([left, y, left + int((right - left) * frac), y + h], radius=h // 2, fill=color)
@@ -34,7 +34,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 assets = root / "ios/App/App/Assets.xcassets"
 mark = icon()
 mark.save(assets / "AppIcon.appiconset/AppIcon-512@2x.png")
-splash = Image.new("RGB", (2732, 2732), CREAM)
+splash = Image.new("RGB", (2732, 2732), PAPER)
 small = mark.resize((512, 512), Image.LANCZOS)
 mask = Image.new("L", (512, 512), 0)
 ImageDraw.Draw(mask).rounded_rectangle([0, 0, 511, 511], radius=112, fill=255)

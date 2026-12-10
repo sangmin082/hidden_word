@@ -26,7 +26,20 @@ export default function Tutorial({ lang, t, onDone }: { lang: Lang; t: T; onDone
   };
 
   const steps: { title: string; body: string; extra?: ReactNode }[] = [
-    { title: t("tut1Title"), body: t("tut1Body"), extra: <div className="tut-art">🫣 → 💬 → 🎯</div> },
+    {
+      title: t("tut1Title"),
+      body: t("tut1Body"),
+      extra: (
+        <ol className="flow">
+          {[t("tutFlow1"), t("tutFlow2"), t("tutFlow3")].map((x, i) => (
+            <li key={i}>
+              <span className="rank">{i + 1}</span>
+              {x}
+            </li>
+          ))}
+        </ol>
+      ),
+    },
     {
       title: t("tut2Title"),
       body: t("tut2Body"),
