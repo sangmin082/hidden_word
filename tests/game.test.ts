@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { botStep, rankCandidates } from "../src/bot";
 import * as G from "../src/game";
 import pools from "../src/pools.json";
-import { type Lang, buildModel, nearestWord, similarity } from "../src/sim";
+import { type Lang, buildModel, nearestWord, nearestWords, similarity } from "../src/sim";
 
 const load = (lang: Lang) => {
   const bin = readFileSync(`public/vectors/${lang}.bin`);
@@ -72,7 +72,8 @@ describe("rules", () => {
     const setter = G.setterOf(g);
     for (let phase = 1; phase <= 3; phase++) {
       g = { ...G.endHints(g, models.en), stage: "guess" };
-      g = G.submitGuess(G.submitGuess(g, ["pear"]), ["grape"]);
+      const [x, y] = G.guessersOf(g);
+      g = G.submitGuess(G.submitGuess(g, x, ["pear"]), y, ["grape"]);
       expect(g.stage).toBe("reveal");
       expect(g.awards).toEqual([{ player: setter, points: phase }]);
       g = G.afterReveal(g);
@@ -86,7 +87,7 @@ describe("rules", () => {
     let g = G.chooseHidden({ ...drafted(), round: 2 }, "apple");
     const [a, b] = G.guessersOf(g);
     g = { ...G.endHints(g, models.en), stage: "guess" };
-    g = G.submitGuess(G.submitGuess(g, ["pear", " Apple "]), ["apple"]);
+    g = G.submitGuess(G.submitGuess(g, a, ["pear", " Apple "]), b, ["apple"]);
     expect(g.solved).toBe(true);
     expect(g.players[a].score).toBe(2);
     expect(g.players[b].score).toBe(2);
@@ -115,5 +116,67 @@ describe("bots", () => {
       expect(g.players.every((p) => p.used.length === G.ROUNDS)).toBe(true);
       expect(g.players.reduce((s, p) => s + p.score, 0)).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("95% scale", () => {
+  it.each(["ko", "en"] as const)("gives every pool word about fifteen reachable 95%+ words (%s)", (lang) => {
+    for (const target of pools[lang].slice(0, 40)) {
+      const top = nearestWords(models[lang], target, [], 20);
+      expect(top[0].pct).toBeGreaterThanOrEqual(98);
+      expect(top[13].pct).toBeGreaterThanOrEqual(G.HOT);
+      expect(top[16].pct).toBeLessThan(G.HOT);
+      expect(top.map((x) => x.word)).not.toContain(target + (lang === "ko" ? "의" : "s"));
+    }
+  });
+  it("still ranks far words low", () => {
+    expect(similarity(models.en, "bridge", "cat")!).toBeLessThan(50);
+    expect(similarity(models.en, "kitten", "cat")!).toBeGreaterThanOrEqual(G.HOT);
+  });
+});
+
+describe("actions", () => {
+  const m = models.en;
+  const ok = (g: G.Game, a: G.Action, by: number | null) => G.apply(g, m, a, by) as G.Game;
+
+  it("ignores moves made out of turn", () => {
+    let g = G.newGame(seats([false, false, false]), "en", true);
+    g = ok(g, { t: "start" }, 0);
+    const first = g.order[0];
+    const other = g.order[1];
+    expect(ok(g, { t: "take", envelope: 0 }, other)).toBe(g);
+    g = ok(g, { t: "take", envelope: 0 }, first);
+    expect(g.players[first].hand).toHaveLength(5);
+    expect(ok(g, { t: "take", envelope: 1 }, first)).toBe(g);
+    expect(ok(g, { t: "draftDone" }, other)).toBe(g);
+    expect(ok(g, { t: "draftDone" }, first).pos).toBe(1);
+  });
+
+  it("lets online guessers answer in any order and scores once all are in", () => {
+    let g: G.Game = { ...G.newGame(seats([false, false, false]), "en", true), stage: "draft" };
+    for (let i = 0; i < 3; i++) g = G.finishDraftTurn(G.takeEnvelope(g, i));
+    const setter = G.setterOf(g);
+    const word = g.players[setter].hand[0];
+    g = ok(g, { t: "choose", word }, setter);
+    expect(G.apply(g, m, { t: "hint", word: "zzzzqq" }, setter)).toBe("errUnknown");
+    g = ok(g, { t: "endHints" }, setter);
+    expect(g.stage).toBe("guess");
+    const [a, b] = G.guessersOf(g);
+    expect(ok(g, { t: "guess", words: ["x"] }, setter)).toBe(g);
+    g = ok(g, { t: "guess", words: ["nope"] }, b);
+    expect(g.stage).toBe("guess");
+    expect(ok(g, { t: "guess", words: ["again"] }, b)).toBe(g);
+    g = ok(g, { t: "guess", words: [word] }, a);
+    expect(g.stage).toBe("reveal");
+    expect(g.awards).toEqual([{ player: a, points: 1 }]);
+  });
+
+  it("gives a second word only to players who still have a chance", () => {
+    let g = G.chooseHidden(drafted(), "apple");
+    g = { ...G.endHints(g, m), stage: "guess" };
+    const [a] = G.guessersOf(g);
+    g = { ...g, players: g.players.map((p, i) => (i === a ? { ...p, chances: 0 } : p)) };
+    g = G.submitGuess(g, a, ["pear", "apple"]);
+    expect(g.guesses[0].words).toEqual(["pear"]);
   });
 });

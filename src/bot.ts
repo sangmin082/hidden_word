@@ -24,7 +24,7 @@ export function rankCandidates(g: G.Game, m: Model, player: number): string[] {
   const mine = g.players[player].hand;
   return pools[g.lang]
     .filter((w) => !mine.includes(w) && !g.wrong.includes(w) && !g.clues.some((c) => overlaps(c.word, w)))
-    .map((w) => ({ w, err: g.clues.reduce((s, c) => s + ((similarity(m, w, c.word) ?? 0) - c.pct) ** 2, 0) }))
+    .map((w) => ({ w, err: g.clues.reduce((s, c) => s + ((similarity(m, c.word, w) ?? 0) - c.pct) ** 2, 0) }))
     .sort((a, b) => a.err - b.err)
     .map((x) => x.w);
 }
@@ -59,8 +59,10 @@ export function botStep(g: G.Game, m: Model): G.Game | null {
     return G.endHints(next, m);
   }
   if (g.stage === "guess") {
-    const player = G.guessersOf(g)[g.pos];
-    return g.players[player].bot ? G.submitGuess(g, botGuess(g, m, player)) : null;
+    // Online, bots answer alongside the humans; on a shared device, in seat order.
+    const waiting = G.pendingGuessers(g);
+    const player = (g.online ? waiting : waiting.slice(0, 1)).find((p) => g.players[p].bot);
+    return player === undefined ? null : G.submitGuess(g, player, botGuess(g, m, player));
   }
   return null;
 }
