@@ -78,8 +78,8 @@ export function ScoreList({ g, t, me }: { g: G.Game; t: T; me?: number | null })
         <li key={p.i} className={p.i === me ? "me" : ""}>
           <span className="rank">{1 + ranked.filter((q) => q.score > p.score).length}</span>
           <span className="grow">
-            {p.bot ? "🤖 " : ""}
             {p.name}
+            {p.bot && <em className="badge">{t("kindBot")}</em>}
           </span>
           <b>{t("pts", { n: p.score })}</b>
         </li>

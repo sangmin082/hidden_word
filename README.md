@@ -7,6 +7,7 @@ A party game about hiding a word behind similarity scores. Korean and English.
 | --- | --- |
 | 혼자하기 / Solo | 숨은 단어에 95% 이상 가까운 단어 찾기 / find a word 95% or closer to a secret word |
 | 한 기기로 / One device | 기기를 돌려 가며 2~6명, 봇 추가 가능 / pass-and-play for 2–6, with optional bots |
+| 연관도 확인 / Relatedness check | 두 단어가 얼마나 가까운지, 한 단어에 가까운 단어 보기 / score two words, or list a word's closest words |
 | 온라인 방 / Online room | 방 코드로 각자 기기에서 / everyone on their own device, joined by a room code |
 
 처음 실행하면 튜토리얼이 열립니다. / A tutorial opens on first launch.
@@ -37,7 +38,7 @@ Built on GitHub Actions, no Mac needed; see [docs/RELEASE.md](docs/RELEASE.md).
 | `src/game.ts` | 게임 규칙 (순수 함수) / game rules as pure functions |
 | `src/sim.ts` | 유사도 엔진 / similarity engine |
 | `src/bot.ts` | 봇 / computer players |
-| `src/Play.tsx`, `src/Solo.tsx`, `src/Online.tsx`, `src/Tutorial.tsx` | 화면 / screens |
+| `src/Play.tsx`, `src/Solo.tsx`, `src/Relate.tsx`, `src/Online.tsx`, `src/Tutorial.tsx` | 화면 / screens |
 | `src/net.ts`, `server/` | 방 코드 연결과 릴레이 서버 / room connection and relay server |
 | `src/App.tsx` | 홈과 모드 전환 / home and mode switching |
 | `src/i18n.ts` | 한·영 문구 / UI strings |
@@ -58,14 +59,23 @@ The host's device runs the game; the server only relays messages.
 
 ## 유사도 / Similarity
 
-유사도는 기기 안에서 계산되며 서버나 API 키가 필요 없습니다. [fastText](https://fasttext.cc/docs/en/crawl-vectors.html) 사전 학습 벡터(CC BY-SA 3.0)에서 자주 쓰이는 단어(한국어 9만, 영어 6만)를 골라 100차원 int8로 줄였고, 점수는 숨긴 단어마다 그 단어의 이웃을 기준으로 매겨서, 가장 가까운 단어 15개쯤이 95% 이상이 됩니다.
+유사도는 기기 안에서 계산되며 서버나 API 키가 필요 없습니다. [fastText](https://fasttext.cc/docs/en/crawl-vectors.html) 사전 학습 모델(CC BY-SA 3.0)의 벡터를 64차원 int8로 줄여 앱에 넣었습니다. 점수는 숨긴 단어마다 그 단어의 이웃을 기준으로 매겨서, 가장 가까운 단어 15개쯤이 95% 이상이 됩니다.
 
-벡터를 다시 만들려면 / to rebuild the vectors:
+Similarity is computed on-device. Vectors come from the pretrained fastText models, reduced to 64-dimensional int8.
+
+단어 목록은 두 부분입니다 / The vocabulary has two parts:
+
+- 자주 쓰이는 단어(한국어 9만, 영어 6만): 조사가 붙은 형태 등 일상 표현 / frequent words, including inflected forms
+- 사전 표제어 전체(한국어 약 30만, 영어 약 31만 추가): 모델이 본 적 없는 단어는 부분 문자열(subword)로 벡터를 만듭니다. 한국어는 8음절, 영어는 16자까지입니다 / every dictionary headword; unseen words get a vector from subwords
+
+표제어 출처 / headword sources: [acidsound/korean_wordlist](https://github.com/acidsound/korean_wordlist), [dwyl/english-words](https://github.com/dwyl/english-words).
+
+벡터를 다시 만들려면(모델 파일은 각 7GB, 메모리 약 12GB 필요) / to rebuild (7 GB model each, ~12 GB RAM):
 
 ```bash
-pip install numpy
-python3 tools/build_vectors.py ko cc.ko.300.vec 90000
-python3 tools/build_vectors.py en cc.en.300.vec 60000
+pip install numpy gensim
+python3 tools/build_vectors.py ko cc.ko.300.bin wordslist.txt 90000
+python3 tools/build_vectors.py en cc.en.300.bin words_alpha.txt 60000
 ```
 
-`src/pools.json`에 단어를 추가했다면 벡터도 다시 만들어야 합니다(스크립트가 누락된 단어를 알려 줍니다).
+`src/pools.json`에 단어를 추가했다면 사전에 없는 단어일 때만 벡터를 다시 만들면 됩니다(테스트가 누락을 알려 줍니다).

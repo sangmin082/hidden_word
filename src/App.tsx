@@ -4,6 +4,7 @@ import * as G from "./game";
 import { makeT } from "./i18n";
 import Online from "./Online";
 import Play from "./Play";
+import Relate from "./Relate";
 import { type Lang, type Model, loadModel } from "./sim";
 import Solo from "./Solo";
 import Tutorial from "./Tutorial";
@@ -14,7 +15,7 @@ const SAVE_KEY = "veilword-save-v2";
 const TUTORIAL_KEY = "veilword-tutorial-seen";
 type Seat = { name: string; bot: boolean };
 type Save = { g: G.Game; timers: boolean };
-type View = "home" | "tutorial" | "solo" | "localSetup" | "local" | "online";
+type View = "home" | "tutorial" | "solo" | "relate" | "localSetup" | "local" | "online";
 
 function readSave(): Save | null {
   try {
@@ -46,8 +47,8 @@ function LocalSetup({ t, onStart, onBack }: { t: T; onStart: (seats: Seat[], tim
         <label className="label">{t("players")}</label>
         {seats.map((s, i) => (
           <div className="row" key={i}>
-            <button className={`icon ${s.bot ? "on" : ""}`} aria-label={t("toggleBot")} aria-pressed={s.bot} onClick={() => edit(i, { bot: !s.bot })}>
-              {s.bot ? "🤖" : "🙂"}
+            <button className={`kind ${s.bot ? "on" : ""}`} aria-label={t("toggleBot")} aria-pressed={s.bot} onClick={() => edit(i, { bot: !s.bot })}>
+              {s.bot ? t("kindBot") : t("kindHuman")}
             </button>
             <input value={s.name} maxLength={12} placeholder={label(s, i)} onChange={(e) => edit(i, { name: e.target.value })} />
             {seats.length > 2 && (
@@ -161,6 +162,7 @@ export default function App() {
     );
   }
   if (view === "solo" && model) return <Solo key={lang} model={model} lang={lang} t={t} onExit={home} />;
+  if (view === "relate" && model) return <Relate key={lang} model={model} t={t} onExit={home} />;
   if (view === "online") return <Online lang={lang} t={t} onExit={home} />;
   if (view === "local" && model && local) return <LocalGame initial={local} model={model} t={t} lang={lang} onExit={home} />;
   if (view === "localSetup") {
@@ -179,40 +181,39 @@ export default function App() {
   }
 
   const busy = status === "loading";
+  const modes: { title: string; sub: string; open: () => void }[] = [
+    { title: t("modeSolo"), sub: t("modeSoloSub"), open: () => withModel(lang, () => setView("solo")) },
+    { title: t("modeLocal"), sub: t("modeLocalSub"), open: () => setView("localSetup") },
+    { title: t("modeOnline"), sub: t("modeOnlineSub"), open: () => setView("online") },
+    { title: t("modeRelate"), sub: t("modeRelateSub"), open: () => withModel(lang, () => setView("relate")) },
+  ];
   return (
     <main className="screen">
+      <nav className="top">
+        <span />
+        <div className="seg">
+          {(["ko", "en"] as const).map((l) => (
+            <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
+              {l === "ko" ? "한국어" : "English"}
+            </button>
+          ))}
+        </div>
+      </nav>
       <header className="hero">
         <h1>{t("title")}</h1>
         <p>{t("tagline")}</p>
       </header>
-      <div className="seg">
-        {(["ko", "en"] as const).map((l) => (
-          <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
-            {l === "ko" ? "한국어" : "English"}
+      <div className="list">
+        {modes.map((m) => (
+          <button key={m.title} className="list-row" disabled={busy} onClick={m.open}>
+            <span className="grow">
+              <b>{m.title}</b>
+              <small>{m.sub}</small>
+            </span>
+            <span className="chev" aria-hidden />
           </button>
         ))}
       </div>
-      <button className="mode" disabled={busy} onClick={() => withModel(lang, () => setView("solo"))}>
-        <span className="mode-icon">🎯</span>
-        <span>
-          <b>{t("modeSolo")}</b>
-          <small>{t("modeSoloSub")}</small>
-        </span>
-      </button>
-      <button className="mode" disabled={busy} onClick={() => setView("localSetup")}>
-        <span className="mode-icon">📱</span>
-        <span>
-          <b>{t("modeLocal")}</b>
-          <small>{t("modeLocalSub")}</small>
-        </span>
-      </button>
-      <button className="mode" disabled={busy} onClick={() => setView("online")}>
-        <span className="mode-icon">🌐</span>
-        <span>
-          <b>{t("modeOnline")}</b>
-          <small>{t("modeOnlineSub")}</small>
-        </span>
-      </button>
       {busy && <p className="muted center">{t("loading")}</p>}
       {status === "failed" && <p className="error">{t("loadFail")}</p>}
       {saved && !busy && (
@@ -229,7 +230,7 @@ export default function App() {
         </button>
       )}
       <div className="grow" />
-      <button className="btn ghost" onClick={() => setView("tutorial")}>
+      <button className="link center" onClick={() => setView("tutorial")}>
         {t("tutorial")}
       </button>
     </main>

@@ -291,8 +291,8 @@ export default function Play({ g, me, canAdvance, act, hintError, timers, t, lan
         <div className="envelopes">
           {g.envelopes.map((_, i) => (
             <button key={i} className="envelope" disabled={g.taken[i]} onClick={() => act({ t: "take", envelope: i })}>
-              <span>✉</span>
-              {g.taken[i] ? t("taken") : t("envelope", { n: i + 1 })}
+              <span>{i + 1}</span>
+              {g.taken[i] ? t("taken") : t("envelopeShort")}
             </button>
           ))}
         </div>
