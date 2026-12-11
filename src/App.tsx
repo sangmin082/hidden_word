@@ -8,7 +8,7 @@ import Relate from "./Relate";
 import { type Lang, type Model, loadModel } from "./sim";
 import Solo from "./Solo";
 import Tutorial from "./Tutorial";
-import { Glyph, type GlyphName, type T, readStored, writeStored } from "./ui";
+import { type T, readStored, writeStored } from "./ui";
 
 const BOT_DELAY_MS = 900;
 const SAVE_KEY = "veilword-save-v2";
@@ -181,40 +181,40 @@ export default function App() {
   }
 
   const busy = status === "loading";
-  const modes: { glyph: GlyphName; title: string; sub: string; open: () => void }[] = [
-    { glyph: "solo", title: t("modeSolo"), sub: t("modeSoloSub"), open: () => withModel(lang, () => setView("solo")) },
-    { glyph: "local", title: t("modeLocal"), sub: t("modeLocalSub"), open: () => setView("localSetup") },
-    { glyph: "online", title: t("modeOnline"), sub: t("modeOnlineSub"), open: () => setView("online") },
-    { glyph: "relate", title: t("modeRelate"), sub: t("modeRelateSub"), open: () => withModel(lang, () => setView("relate")) },
+  const modes: { key: string; title: string; sub: string; open: () => void }[] = [
+    { key: "solo", title: t("modeSolo"), sub: t("modeSoloSub"), open: () => withModel(lang, () => setView("solo")) },
+    { key: "local", title: t("modeLocal"), sub: t("modeLocalSub"), open: () => setView("localSetup") },
+    { key: "online", title: t("modeOnline"), sub: t("modeOnlineSub"), open: () => setView("online") },
+    { key: "relate", title: t("modeRelate"), sub: t("modeRelateSub"), open: () => withModel(lang, () => setView("relate")) },
   ];
   return (
-    <main className="screen">
-      <header className="hero">
-        <div className="row between">
-          <div className="hero-art" aria-hidden>
-            {[38, 64, 96].map((w) => (
-              <i key={w} style={{ width: `${w}%` }} />
-            ))}
-          </div>
-          <div className="seg">
-            {(["ko", "en"] as const).map((l) => (
-              <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
-                {l === "ko" ? "한국어" : "English"}
-              </button>
-            ))}
-          </div>
+    <main className="screen home">
+      <div className="row between">
+        <span />
+        <div className="seg">
+          {(["ko", "en"] as const).map((l) => (
+            <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
+              {l === "ko" ? "한국어" : "English"}
+            </button>
+          ))}
         </div>
-        <h1>{t("title")}</h1>
-        <p>{t("tagline")}</p>
-      </header>
-      <div className="tiles">
-        {modes.map((m) => (
-          <button key={m.glyph} className={`tile ${m.glyph}`} disabled={busy} onClick={m.open}>
-            <span className="glyph">
-              <Glyph name={m.glyph} />
+      </div>
+      <h1 className="logo" aria-label={t("title")}>
+        {[...t("title").toUpperCase()].map((c, i) => (
+          <span key={i} aria-hidden>
+            {c}
+          </span>
+        ))}
+      </h1>
+      <p className="tagline">{t("tagline")}</p>
+      <div className="menu">
+        {modes.map((m, i) => (
+          <button key={m.key} className="menu-row" disabled={busy} onClick={m.open}>
+            <i>{i + 1}</i>
+            <span className="grow">
+              <b>{m.title}</b>
+              <small>{m.sub}</small>
             </span>
-            <b>{m.title}</b>
-            <small>{m.sub}</small>
           </button>
         ))}
       </div>
@@ -233,12 +233,8 @@ export default function App() {
           {t("resume")}
         </button>
       )}
-      <button className="wide-row" onClick={() => setView("tutorial")}>
-        <span className="grow">
-          <b>{t("tutorial")}</b>
-          <small>{t("tutorialSub")}</small>
-        </span>
-        <span className="chev" aria-hidden />
+      <button className="link center" onClick={() => setView("tutorial")}>
+        {t("tutorial")} · {t("tutorialSub")}
       </button>
       <div className="grow" />
       <p className="muted center small">{t("credits")}</p>

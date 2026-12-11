@@ -8,7 +8,7 @@ import pathlib
 import sys
 from PIL import Image, ImageDraw, ImageFont
 
-TOP, BOTTOM, HOT, WHITE, PAPER = (104, 84, 255), (52, 33, 190), (255, 84, 54), (255, 255, 255), (243, 242, 251)
+TOP, BOTTOM, HOT, WHITE, PAPER = (75, 54, 227), (75, 54, 227), (255, 84, 54), (255, 255, 255), (75, 54, 227)
 INK = (46, 30, 170)
 S = 4  # 슈퍼샘플링
 N = 1024 * S
@@ -29,7 +29,7 @@ def icon():
         x, y = left + (k % 2) * (tile + gap), left + (k // 2) * (tile + gap)
         hidden = k == 3
         # 타일 아래 그림자
-        d.rounded_rectangle([x, y + 18 * S, x + tile, y + tile + 18 * S], radius, fill=(38, 22, 150))
+        d.rounded_rectangle([x, y + 18 * S, x + tile, y + tile + 18 * S], radius, fill=(44, 27, 156))
         d.rounded_rectangle([x, y, x + tile, y + tile], radius, fill=HOT if hidden else WHITE)
         if hidden:  # 가려진 글자: 점 셋
             step, dot = 78 * S, 26 * S
