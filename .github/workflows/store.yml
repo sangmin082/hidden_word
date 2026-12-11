@@ -1,0 +1,53 @@
+name: Store
+
+# 스토어 정보(fastlane/metadata)와 스크린샷(fastlane/screenshots)을 App Store Connect에 올리고,
+# 최신 빌드를 버전에 연결하고, 심사 메모와 연령 등급을 채운다. 심사 제출 버튼은 누르지 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "문안과 스크린샷을 올린다 (끄면 빌드 연결·심사 메모·연령 등급만)"
+        type: boolean
+        default: true
+      free:
+        description: "가격을 무료로, 판매 지역을 전체로 정한다"
+        type: boolean
+        default: false
+
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write API key
+        run: |
+          key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$key_path"
+          echo "ASC_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+          bundle_id=$(sed -n 's/^app_identifier("\(.*\)")$/\1/p' fastlane/Appfile)
+          version=$(grep -m1 -o 'MARKETING_VERSION = [^;]*' ios/App/App.xcodeproj/project.pbxproj | sed 's/.* = //')
+          echo "BUNDLE_ID=$bundle_id" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "번들 ID: $bundle_id, 버전: $version"
+
+      - uses: ruby/setup-ruby@v1
+        if: ${{ inputs.upload }}
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Upload metadata and screenshots
+        if: ${{ inputs.upload }}
+        run: bundle exec fastlane store
+
+      - name: Prepare for review
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" scripts/asc.py --bundle-id "$BUNDLE_ID" --name store --prepare-review ${{ inputs.free && '--free' || '' }}

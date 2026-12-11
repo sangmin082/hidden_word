@@ -34,7 +34,7 @@ def token():
     )
 
 
-def call(method, path, params=None, body=None):
+def call(method, path, params=None, body=None, soft=False, empty_ok=False):
     url = API + path
     if params:
         url += "?" + urllib.parse.urlencode(params)
@@ -44,9 +44,15 @@ def call(method, path, params=None, body=None):
     req.add_header("Content-Type", "application/json")
     try:
         with urllib.request.urlopen(req) as res:
-            return json.load(res)
+            raw = res.read()
+            if not raw:
+                return {} if empty_ok else None
+            return json.loads(raw)
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors="replace")
+        if soft:
+            print(f"::warning::App Store Connect API {method} {path} 실패 ({e.code}): {detail}")
+            return None
         sys.exit(f"::error::App Store Connect API {method} {path} 실패 ({e.code}): {detail}")
 
 
@@ -67,6 +73,105 @@ def ensure_bundle_id(identifier, name):
 def find_app(identifier):
     apps = call("GET", "/v1/apps", {"filter[bundleId]": identifier})["data"]
     return next((a for a in apps if a["attributes"]["bundleId"] == identifier), None)
+
+
+def prepare_review(app_id):
+    """심사 제출 전 준비: 최신 빌드 연결, 연령 등급. 실패해도 계속한다. 제출 버튼은 누르지 않는다."""
+    versions = call("GET", f"/v1/apps/{app_id}/appStoreVersions", {"filter[platform]": "IOS", "limit": 10}, soft=True)
+    editable = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
+    version = next((v for v in (versions or {}).get("data", []) if v["attributes"].get("appStoreState") in editable), None)
+    if version is None:
+        summary("- 수정할 수 있는 App Store 버전을 찾지 못했습니다.")
+        return
+    version_id = version["id"]
+    summary(f"- App Store 버전: {version['attributes'].get('versionString')} ({version['attributes'].get('appStoreState')})")
+
+    builds = call("GET", "/v1/builds", {
+        "filter[app]": app_id, "filter[processingState]": "VALID", "filter[expired]": "false",
+        "sort": "-uploadedDate", "limit": 1,
+    }, soft=True)
+    build = ((builds or {}).get("data") or [None])[0]
+    if build:
+        linked = call("PATCH", f"/v1/appStoreVersions/{version_id}/relationships/build",
+                      body={"data": {"type": "builds", "id": build["id"]}}, soft=True, empty_ok=True)
+        summary(f"- 빌드 {build['attributes']['version']} 연결: {'완료' if linked is not None else '실패'}")
+    else:
+        summary("- 연결할 수 있는 처리 완료 빌드가 없습니다.")
+
+    # 심사 메모: 연락처는 웹에서 직접 넣는다
+    notes_path = os.path.join(os.path.dirname(__file__), "..", "fastlane", "metadata", "review_information", "notes.txt")
+    if os.path.exists(notes_path):
+        with open(notes_path) as f:
+            notes = f.read().strip()
+        attributes = {"notes": notes, "demoAccountRequired": False}
+        detail = call("GET", f"/v1/appStoreVersions/{version_id}/appStoreReviewDetail", soft=True)
+        if detail and detail.get("data"):
+            saved = call("PATCH", f"/v1/appStoreReviewDetails/{detail['data']['id']}", body={"data": {
+                "type": "appStoreReviewDetails", "id": detail["data"]["id"], "attributes": attributes,
+            }}, soft=True)
+        else:
+            saved = call("POST", "/v1/appStoreReviewDetails", body={"data": {
+                "type": "appStoreReviewDetails", "attributes": attributes,
+                "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_id}}},
+            }}, soft=True)
+        summary(f"- 심사 메모: {'완료' if saved else '실패 (웹에서 직접 붙여 넣어야 합니다)'}")
+
+    infos = call("GET", f"/v1/apps/{app_id}/appInfos", soft=True)
+    info = next((i for i in (infos or {}).get("data", []) if i["attributes"].get("appStoreState") in editable + (None,)), None)
+    info = info or ((infos or {}).get("data") or [None])[0]
+    if info:
+        rating = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration", soft=True)
+        if rating and rating.get("data"):
+            attrs = rating["data"]["attributes"]
+            # 폭력, 도박, 채팅, 광고 등 해당 사항이 전혀 없는 단어 게임이다.
+            booleans = {"gambling", "unrestrictedWebAccess", "lootBox", "advertising", "messagingAndChat",
+                        "userGeneratedContent", "parentalControls", "ageAssurance", "healthOrWellnessTopics",
+                        "seventeenPlus", "socialNetworking"}
+            skip = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride",
+                    "developerAgeRatingInfoUrl", "gracRatingClassificationNumber"}
+            booleans |= {"datingAndRelationships", "sharedLocation", "socialMedia", "socialMediaAgeRestricted"}
+            # 애플이 항목을 늘려도 되도록: 지금 값이 참·거짓인 항목도 '아니요'로 답한다
+            wanted = {k: (False if k in booleans or isinstance(v, bool) else "NONE")
+                      for k, v in attrs.items() if k not in skip}
+            patched = call("PATCH", f"/v1/ageRatingDeclarations/{rating['data']['id']}", body={"data": {
+                "type": "ageRatingDeclarations", "id": rating["data"]["id"], "attributes": wanted,
+            }}, soft=True)
+            summary(f"- 연령 등급(해당 사항 없음으로 응답): {'완료' if patched else '실패 (웹에서 직접 답해야 합니다)'}")
+
+
+def set_free(app_id):
+    """가격을 무료로, 판매 지역을 전체로 정한다. 실패해도 계속한다."""
+    points = call("GET", f"/v1/apps/{app_id}/appPricePoints", {"filter[territory]": "KOR", "limit": 200}, soft=True)
+    free = next((p for p in (points or {}).get("data", [])
+                 if float(p["attributes"].get("customerPrice") or 1) == 0), None)
+    if free is None:
+        summary("- 가격(무료): 실패 — 무료 가격 항목을 찾지 못했습니다")
+    else:
+        priced = call("POST", "/v1/appPriceSchedules", body={
+            "data": {"type": "appPriceSchedules", "relationships": {
+                "app": {"data": {"type": "apps", "id": app_id}},
+                "baseTerritory": {"data": {"type": "territories", "id": "KOR"}},
+                "manualPrices": {"data": [{"type": "appPrices", "id": "${price1}"}]},
+            }},
+            "included": [{"type": "appPrices", "id": "${price1}", "attributes": {"startDate": None},
+                          "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": free["id"]}}}}],
+        }, soft=True)
+        summary(f"- 가격(무료, 기준 국가 대한민국): {'완료' if priced else '실패 (웹에서 직접 정해야 합니다)'}")
+
+    territories = call("GET", "/v1/territories", {"limit": 200}, soft=True)
+    ids = [t["id"] for t in (territories or {}).get("data", [])]
+    if ids:
+        available = call("POST", "/v2/appAvailabilities", body={
+            "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
+                "app": {"data": {"type": "apps", "id": app_id}},
+                "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${t%d}" % i}
+                                                     for i in range(len(ids))]},
+            }},
+            "included": [{"type": "territoryAvailabilities", "id": "${t%d}" % i, "attributes": {"available": True},
+                          "relationships": {"territory": {"data": {"type": "territories", "id": tid}}}}
+                         for i, tid in enumerate(ids)],
+        }, soft=True)
+        summary(f"- 판매 지역(전체 {len(ids)}곳): {'완료' if available else '실패 또는 이미 설정됨 (웹에서 확인)'}")
 
 
 def next_build_number(app_id, minimum):
@@ -95,7 +200,19 @@ def main():
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("--min-build", type=int, default=1)
+    parser.add_argument("--free", action="store_true", help="--prepare-review와 함께: 가격을 무료로, 판매 지역을 전체로")
+    parser.add_argument("--prepare-review", action="store_true", help="빌드 연결 등 심사 제출 준비만 한다")
     args = parser.parse_args()
+
+    if args.prepare_review:
+        app = find_app(args.bundle_id)
+        if app is None:
+            sys.exit(f"::error::App Store Connect에 {args.bundle_id} 앱이 없습니다.")
+        summary("## 심사 제출 준비")
+        prepare_review(app["id"])
+        if args.free:
+            set_free(app["id"])
+        return
 
     ensure_bundle_id(args.bundle_id, args.name)
 

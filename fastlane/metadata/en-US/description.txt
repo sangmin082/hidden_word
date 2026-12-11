@@ -1,0 +1,26 @@
+A game about reading the distance between words.
+
+The setter hides one of five words and gives hint words. Each hint reveals how similar it is to the hidden word, as a percentage. A hint of 95% or more ends the hints; if none gets there, the closest word is revealed automatically. Everyone else guesses the hidden word from the hints and the numbers alone.
+
+Guess early and the guesser scores more; guess late and the setter scores more. If nobody gets it, the setter scores nothing. How close to hint, and how far, is the whole game.
+
+■ Solo: Hit 95%
+Find a word that scores 95% or more against a secret word. Try anything, and take a hint when you're stuck.
+
+■ One device
+Pass one device between 2 to 6 players. Add bots to fill seats, or play alone against them.
+
+■ Online room
+Create a room, share the code, and everyone plays on their own phone. No sign-up.
+
+■ Relatedness
+See how close two words are, and which words sit nearest to any word.
+
+■ Tutorial
+Learn the rules in a minute.
+
+Knows about 370,000 English and 390,000 Korean words. Similarity is computed on your device, so everything except online rooms works offline.
+
+No ads · No in-app purchases · No data collected
+
+Word vectors: fastText (CC BY-SA 3.0)

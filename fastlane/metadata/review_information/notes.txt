@@ -1,0 +1,22 @@
+1. Purpose and audience
+Veilword (베일워드) is a word game for all ages. One player hides a word and gives hint words; the app shows how similar each hint is to the hidden word as a percentage, and the other players guess the word. Points are only an in-game score; there is no currency, purchase, wagering or reward.
+
+2. How to use the main features
+No login or setup is needed. The first launch shows a short tutorial ("건너뛰기" / "Skip" closes it). On the home screen:
+- "혼자하기" (Solo): type any word and tap "확인" (Check) to see how close it is to a secret word; 95% or more wins. "힌트 받기" (Get a hint) reveals a nearby word.
+- "한 기기로" (One device): tap "게임 시작" (Start game). The default seats are two humans and one bot; tap the button left of a name to switch a seat between human and bot. Each player picks an envelope of five words, the setter taps one word to hide it, types hint words and taps "제시" (Give), then "힌트 제시 끝내기" (Finish hints). Guessers type a word and tap "제출" (Submit).
+- "온라인 방" (Online room): tap "방 만들기" (Create room) on one device to get a room code, enter it on a second device and join. Online play needs two devices. If the server has been idle, the first connection can take up to a minute.
+- "연관도 확인" (Relatedness): enter one or two words to see similarity scores.
+The app is in Korean and English; use the language switch at the top of the home screen.
+
+3. External services
+Only online rooms use the network: a small WebSocket relay server we operate ourselves (hosted on Render, reverse-chess-server.onrender.com) forwards game moves between the players in a room and stores nothing. The app uses no third-party SDKs, analytics, ads, authentication, payment processors or AI services. Word similarity is computed entirely on the device from bundled word vectors.
+
+4. Accounts, purchases, user content
+None. No account registration, login or in-app purchases. Player names typed for a game are shown only to the players in that game and are not stored on a server.
+
+5. Regional differences
+None.
+
+6. Third-party material
+The bundled word vectors are derived from the pretrained fastText models (Facebook AI Research), licensed CC BY-SA 3.0, which permits commercial redistribution with attribution; attribution is shown on the home screen and in the App Store description. Word lists come from the open-source projects acidsound/korean_wordlist and dwyl/english-words. All code, artwork and game text are original.
