@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """앱 아이콘(1024×1024)과 스플래시를 그린다.
 
-보라색 바탕 위에 글자 타일 넷: 베·일·워, 그리고 마지막 글자는 가려진 주황 타일.
+보라색 바탕 위에 글자 타일 넷: W·o·r, 그리고 마지막 글자는 가려진 주황 타일.
 사용법: python3 scripts/icon.py <굵은 한글 글꼴 파일, 예: Pretendard-Black.otf>
 """
 import pathlib
@@ -25,7 +25,7 @@ def icon():
     tile, gap, radius = 330 * S, 44 * S, 76 * S
     left = (N - 2 * tile - gap) / 2
     font = ImageFont.truetype(FONT, 230 * S)
-    for k, ch in enumerate("베일워드"):
+    for k, ch in enumerate("Word"):
         x, y = left + (k % 2) * (tile + gap), left + (k // 2) * (tile + gap)
         hidden = k == 3
         # 타일 아래 그림자
