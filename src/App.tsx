@@ -240,6 +240,8 @@ export default function App() {
         </span>
         <span className="chev" aria-hidden />
       </button>
+      <div className="grow" />
+      <p className="muted center small">{t("credits")}</p>
     </main>
   );
 }

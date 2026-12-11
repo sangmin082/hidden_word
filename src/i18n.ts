@@ -75,6 +75,7 @@ const ko = {
   leave: "나가기",
   back: "이전",
   skip: "건너뛰기",
+  credits: "단어 벡터: fastText (CC BY-SA 3.0)",
   tutorial: "튜토리얼",
   tutorialSub: "1분이면 규칙을 익힐 수 있어요",
   modeSolo: "혼자하기",
@@ -170,7 +171,7 @@ const ko = {
 };
 
 const en: typeof ko = {
-  title: "베일워드",
+  title: "Veilword",
   tagline: "Hide your word behind similarity scores — and see through everyone else's",
   language: "Language",
   players: "Players",
@@ -244,6 +245,7 @@ const en: typeof ko = {
   leave: "Leave",
   back: "Back",
   skip: "Skip",
+  credits: "Word vectors: fastText (CC BY-SA 3.0)",
   tutorial: "Tutorial",
   tutorialSub: "Learn the rules in a minute",
   modeSolo: "Solo",
