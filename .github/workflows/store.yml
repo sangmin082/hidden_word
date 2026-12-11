@@ -9,6 +9,14 @@ on:
         description: "문안과 스크린샷을 올린다 (끄면 빌드 연결·심사 메모·연령 등급만)"
         type: boolean
         default: true
+      iap:
+        description: "광고 제거 인앱 상품(com.veilword.game.removeads)을 만들고 가격을 정한다"
+        type: boolean
+        default: false
+      iap_price:
+        description: "광고 제거 가격 (원)"
+        type: string
+        default: "3300"
       free:
         description: "가격을 무료로, 판매 지역을 전체로 정한다"
         type: boolean
@@ -50,4 +58,4 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
-          "$RUNNER_TEMP/venv/bin/python" scripts/asc.py --bundle-id "$BUNDLE_ID" --name store --prepare-review ${{ inputs.free && '--free' || '' }}
+          "$RUNNER_TEMP/venv/bin/python" scripts/asc.py --bundle-id "$BUNDLE_ID" --name store --prepare-review ${{ inputs.free && '--free' || '' }} ${{ inputs.iap && format('--ensure-iap com.veilword.game.removeads --iap-price {0}', inputs.iap_price) || '' }}

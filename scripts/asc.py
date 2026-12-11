@@ -133,10 +133,80 @@ def prepare_review(app_id):
             # 애플이 항목을 늘려도 되도록: 지금 값이 참·거짓인 항목도 '아니요'로 답한다
             wanted = {k: (False if k in booleans or isinstance(v, bool) else "NONE")
                       for k, v in attrs.items() if k not in skip}
+            if "advertising" in wanted:
+                wanted["advertising"] = True  # 배너·전면·보상형 광고가 있다
             patched = call("PATCH", f"/v1/ageRatingDeclarations/{rating['data']['id']}", body={"data": {
                 "type": "ageRatingDeclarations", "id": rating["data"]["id"], "attributes": wanted,
             }}, soft=True)
-            summary(f"- 연령 등급(해당 사항 없음으로 응답): {'완료' if patched else '실패 (웹에서 직접 답해야 합니다)'}")
+            summary(f"- 연령 등급(광고만 있음, 그 밖은 해당 없음): {'완료' if patched else '실패 (웹에서 직접 답해야 합니다)'}")
+
+
+def ensure_remove_ads(app_id, product_id, price_krw):
+    """광고 제거 인앱 상품(비소모성)을 만들고 이름, 가격, 판매 지역을 채운다. 실패해도 계속한다."""
+    found = call("GET", f"/v1/apps/{app_id}/inAppPurchasesV2", {"filter[productId]": product_id}, soft=True)
+    iap = ((found or {}).get("data") or [None])[0]
+    if iap is None:
+        created = call("POST", "/v2/inAppPurchases", body={"data": {
+            "type": "inAppPurchases",
+            "attributes": {
+                "name": "Remove Ads", "productId": product_id, "inAppPurchaseType": "NON_CONSUMABLE", "familySharable": True,
+                "reviewNote": "On the home screen tap \"광고 제거\" (Remove ads). After purchase the banner, "
+                              "full-screen ads and rewarded ads for hints are no longer shown. "
+                              "\"구매 복원\" (Restore purchase) restores it.",
+            },
+            "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+        }}, soft=True)
+        iap = (created or {}).get("data")
+    if iap is None:
+        summary(f"- 인앱 상품 {product_id}: 만들지 못했습니다 (웹에서 직접 만들어야 합니다)")
+        return
+    iap_id = iap["id"]
+    summary(f"- 인앱 상품 {product_id}: 있음 (상태 {iap['attributes'].get('state')})")
+    ref = {"data": {"type": "inAppPurchases", "id": iap_id}}
+
+    existing = call("GET", f"/v2/inAppPurchases/{iap_id}/inAppPurchaseLocalizations", soft=True)
+    have = {item["attributes"]["locale"] for item in (existing or {}).get("data", [])}
+    texts = [("ko", "광고 제거", "배너, 전면 광고, 힌트 광고를 모두 없앱니다."),
+             ("en-US", "Remove Ads", "Removes banner, full-screen and hint ads.")]
+    for locale, name, description in texts:
+        if locale in have:
+            continue
+        saved = call("POST", "/v1/inAppPurchaseLocalizations", body={"data": {
+            "type": "inAppPurchaseLocalizations",
+            "attributes": {"locale": locale, "name": name, "description": description},
+            "relationships": {"inAppPurchaseV2": ref},
+        }}, soft=True)
+        summary(f"  - 표시 이름({locale}): {'완료' if saved else '실패'}")
+
+    points = call("GET", f"/v2/inAppPurchases/{iap_id}/pricePoints", {"filter[territory]": "KOR", "limit": 8000}, soft=True)
+    point = next((p for p in (points or {}).get("data", [])
+                  if float(p["attributes"].get("customerPrice") or 0) == float(price_krw)), None)
+    if point is None:
+        summary(f"  - 가격 ₩{price_krw}: 실패 — 해당 가격 항목을 찾지 못했습니다")
+    else:
+        priced = call("POST", "/v1/inAppPurchasePriceSchedules", body={
+            "data": {"type": "inAppPurchasePriceSchedules", "relationships": {
+                "inAppPurchase": ref,
+                "baseTerritory": {"data": {"type": "territories", "id": "KOR"}},
+                "manualPrices": {"data": [{"type": "inAppPurchasePrices", "id": "${price1}"}]},
+            }},
+            "included": [{"type": "inAppPurchasePrices", "id": "${price1}", "attributes": {"startDate": None},
+                          "relationships": {
+                              "inAppPurchasePricePoint": {"data": {"type": "inAppPurchasePricePoints", "id": point["id"]}},
+                              "inAppPurchaseV2": ref,
+                          }}],
+        }, soft=True)
+        summary(f"  - 가격 ₩{price_krw} (기준 국가 대한민국): {'완료' if priced else '실패'}")
+
+    territories = call("GET", "/v1/territories", {"limit": 200}, soft=True)
+    ids = [t["id"] for t in (territories or {}).get("data", [])]
+    if ids:
+        available = call("POST", "/v1/inAppPurchaseAvailabilities", body={"data": {
+            "type": "inAppPurchaseAvailabilities", "attributes": {"availableInNewTerritories": True},
+            "relationships": {"inAppPurchase": ref,
+                              "availableTerritories": {"data": [{"type": "territories", "id": t} for t in ids]}},
+        }}, soft=True)
+        summary(f"  - 판매 지역(전체 {len(ids)}곳): {'완료' if available else '실패 또는 이미 설정됨'}")
 
 
 def set_free(app_id):
@@ -201,6 +271,8 @@ def main():
     parser.add_argument("--name", required=True)
     parser.add_argument("--min-build", type=int, default=1)
     parser.add_argument("--free", action="store_true", help="--prepare-review와 함께: 가격을 무료로, 판매 지역을 전체로")
+    parser.add_argument("--ensure-iap", metavar="PRODUCT_ID", help="--prepare-review와 함께: 광고 제거 인앱 상품을 만든다")
+    parser.add_argument("--iap-price", type=int, default=3300, help="인앱 상품의 대한민국 가격(원)")
     parser.add_argument("--prepare-review", action="store_true", help="빌드 연결 등 심사 제출 준비만 한다")
     args = parser.parse_args()
 
@@ -212,6 +284,8 @@ def main():
         prepare_review(app["id"])
         if args.free:
             set_free(app["id"])
+        if args.ensure_iap:
+            ensure_remove_ads(app["id"], args.ensure_iap, args.iap_price)
         return
 
     ensure_bundle_id(args.bundle_id, args.name)
