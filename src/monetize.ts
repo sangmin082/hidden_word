@@ -5,15 +5,11 @@ import { NativePurchases, PURCHASE_TYPE } from "@capgo/native-purchases";
 import { useSyncExternalStore } from "react";
 import { readStored, writeStored } from "./ui";
 
-/**
- * Google's public test IDs: they always serve test ads and earn nothing.
- * Replace them with the app's own AdMob IDs before release, together with
- * GADApplicationIdentifier in ios/App/App/Info.plist.
- */
+/** The app's AdMob ad units. The app ID itself is GADApplicationIdentifier in ios/App/App/Info.plist. */
 const AD_UNITS = {
-  banner: "ca-app-pub-3940256099942544/2435281174",
-  interstitial: "ca-app-pub-3940256099942544/4411468910",
-  rewarded: "ca-app-pub-3940256099942544/1712485313",
+  banner: "ca-app-pub-1063542820867439/6660889377",
+  interstitial: "ca-app-pub-1063542820867439/4525680622",
+  rewarded: "ca-app-pub-1063542820867439/7738167329",
 };
 export const REMOVE_ADS_ID = "com.veilword.game.removeads";
 const REMOVED_KEY = "veilword-ads-removed";
