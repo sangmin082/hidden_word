@@ -41,7 +41,7 @@ function send(ws, message) {
 
 const httpServer = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Veilword 릴레이 서버 동작 중\n');
+  res.end('베일워드 릴레이 서버 동작 중\n');
 });
 const wss = new WebSocketServer({ server: httpServer, maxPayload: MAX_MESSAGE_BYTES });
 
@@ -121,4 +121,4 @@ setInterval(() => {
   });
 }, 30000);
 
-httpServer.listen(PORT, () => console.log(`Veilword 릴레이 서버 실행 중 — ws://0.0.0.0:${PORT}`));
+httpServer.listen(PORT, () => console.log(`베일워드 릴레이 서버 실행 중 — ws://0.0.0.0:${PORT}`));
