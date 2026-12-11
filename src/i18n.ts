@@ -169,7 +169,7 @@ const ko = {
 };
 
 const en: typeof ko = {
-  title: "Veilword",
+  title: "베일워드",
   tagline: "Hide your word behind similarity scores — and see through everyone else's",
   language: "Language",
   players: "Players",

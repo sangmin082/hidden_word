@@ -2,7 +2,7 @@
   "name": "veilword-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Veilword 방 코드 릴레이 서버",
+  "description": "베일워드 방 코드 릴레이 서버",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"

@@ -1,4 +1,4 @@
-# Veilword · 베일워드
+# 베일워드
 
 단어 유사도를 이용해 자기 단어를 숨기고 상대의 단어를 맞히는 파티 게임입니다. 한국어와 영어를 지원합니다.
 A party game about hiding a word behind similarity scores. Korean and English.
