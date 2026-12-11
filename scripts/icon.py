@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """앱 아이콘(1024×1024)과 스플래시를 그린다.
 
-보라색 바탕 위에 95%쯤 찬 유사도 게이지(끝은 주황 점)와, 가운데 가려진 단어를 뜻하는 점 셋.
+보라색 바탕 위에 글자 타일 넷: 베·일·워, 그리고 마지막 글자는 가려진 주황 타일.
+사용법: python3 scripts/icon.py <굵은 한글 글꼴 파일, 예: Pretendard-Black.otf>
 """
-import math
 import pathlib
-from PIL import Image, ImageDraw
+import sys
+from PIL import Image, ImageDraw, ImageFont
 
 TOP, BOTTOM, HOT, WHITE, PAPER = (104, 84, 255), (52, 33, 190), (255, 84, 54), (255, 255, 255), (243, 242, 251)
+INK = (46, 30, 170)
 S = 4  # 슈퍼샘플링
 N = 1024 * S
+FONT = sys.argv[1] if len(sys.argv) > 1 else "Pretendard-Black.otf"
 
 
 def icon():
@@ -17,31 +20,24 @@ def icon():
     ramp = Image.linear_gradient("L").resize((2 * N, 2 * N)).rotate(-45, resample=Image.BICUBIC)
     ramp = ramp.crop((N // 2, N // 2, N // 2 + N, N // 2 + N))  # 가운데만 잘라 모서리까지 매끄럽게
     img = Image.composite(Image.new("RGB", (N, N), BOTTOM), Image.new("RGB", (N, N), TOP), ramp)
-
-    c, r, w = N / 2, 300 * S, 92 * S
-    box = [c - r, c - r, c + r, c + r]
-    # 게이지 바닥: 반투명 흰 고리
-    track = Image.new("L", (N, N), 0)
-    ImageDraw.Draw(track).ellipse(box, outline=56, width=w)
-    img.paste(Image.new("RGB", (N, N), WHITE), (0, 0), track)
-
     d = ImageDraw.Draw(img)
-    start, sweep = -90, 360 * 0.80  # 12시에서 시작해 시계 방향
-    d.arc(box, start, start + sweep, fill=WHITE, width=w)
-    mid = r - w / 2
 
-    def cap(angle, color, radius):
-        x, y = c + mid * math.cos(math.radians(angle)), c + mid * math.sin(math.radians(angle))
-        d.ellipse([x - radius, y - radius, x + radius, y + radius], fill=color)
-
-    cap(start, WHITE, w / 2)
-    cap(start + sweep, WHITE, w / 2)
-    cap(start + sweep + 30, HOT, w / 2 * 1.12)  # 95% 지점의 주황 점
-
-    # 가려진 단어: 점 셋
-    gap, dot = 108 * S, 40 * S
-    for k in (-1, 0, 1):
-        d.ellipse([c + k * gap - dot, c - dot, c + k * gap + dot, c + dot], fill=WHITE)
+    tile, gap, radius = 330 * S, 44 * S, 76 * S
+    left = (N - 2 * tile - gap) / 2
+    font = ImageFont.truetype(FONT, 230 * S)
+    for k, ch in enumerate("베일워드"):
+        x, y = left + (k % 2) * (tile + gap), left + (k // 2) * (tile + gap)
+        hidden = k == 3
+        # 타일 아래 그림자
+        d.rounded_rectangle([x, y + 18 * S, x + tile, y + tile + 18 * S], radius, fill=(38, 22, 150))
+        d.rounded_rectangle([x, y, x + tile, y + tile], radius, fill=HOT if hidden else WHITE)
+        if hidden:  # 가려진 글자: 점 셋
+            step, dot = 78 * S, 26 * S
+            for j in (-1, 0, 1):
+                cx, cy = x + tile / 2 + j * step, y + tile / 2
+                d.ellipse([cx - dot, cy - dot, cx + dot, cy + dot], fill=WHITE)
+        else:
+            d.text((x + tile / 2, y + tile / 2 - 6 * S), ch, font=font, fill=INK, anchor="mm")
     return img.resize((1024, 1024), Image.LANCZOS)
 
 
