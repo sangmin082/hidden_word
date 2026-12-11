@@ -9,6 +9,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -208,6 +209,43 @@ def ensure_remove_ads(app_id, product_id, price_krw):
         }}, soft=True)
         summary(f"  - 판매 지역(전체 {len(ids)}곳): {'완료' if available else '실패 또는 이미 설정됨'}")
 
+    # 심사용 스크린샷: 구매 버튼이 보이는 화면 한 장
+    shot_path = os.path.join(os.path.dirname(__file__), "..", "fastlane", "iap_review.png")
+    current = call("GET", f"/v2/inAppPurchases/{iap_id}/appStoreReviewScreenshot", soft=True)
+    if (current or {}).get("data"):
+        summary("  - 심사용 스크린샷: 이미 있음")
+    elif os.path.exists(shot_path):
+        with open(shot_path, "rb") as f:
+            image = f.read()
+        reserved = call("POST", "/v1/inAppPurchaseAppStoreReviewScreenshots", body={"data": {
+            "type": "inAppPurchaseAppStoreReviewScreenshots",
+            "attributes": {"fileName": "iap_review.png", "fileSize": len(image)},
+            "relationships": {"inAppPurchaseV2": ref},
+        }}, soft=True)
+        done = None
+        if reserved:
+            try:
+                for op in reserved["data"]["attributes"]["uploadOperations"]:
+                    req = urllib.request.Request(op["url"], data=image[op["offset"]:op["offset"] + op["length"]], method=op["method"])
+                    for h in op.get("requestHeaders", []):
+                        req.add_header(h["name"], h["value"])
+                    urllib.request.urlopen(req).read()
+                done = call("PATCH", f"/v1/inAppPurchaseAppStoreReviewScreenshots/{reserved['data']['id']}", body={"data": {
+                    "type": "inAppPurchaseAppStoreReviewScreenshots", "id": reserved["data"]["id"],
+                    "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(image).hexdigest()},
+                }}, soft=True)
+            except Exception as e:  # 업로드 실패는 치명적이지 않다
+                print(f"::warning::심사용 스크린샷 업로드 실패: {e}")
+        summary(f"  - 심사용 스크린샷: {'완료' if done else '실패 (웹에서 직접 올려야 합니다)'}")
+
+
+def set_content_rights(app_id):
+    """콘텐츠 권한: 서드파티 콘텐츠(fastText 단어 벡터, CC BY-SA 3.0)를 쓰며 사용 권한이 있다."""
+    saved = call("PATCH", f"/v1/apps/{app_id}", body={"data": {
+        "type": "apps", "id": app_id, "attributes": {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"},
+    }}, soft=True)
+    summary(f"- 콘텐츠 권한(서드파티 콘텐츠 사용, 권한 있음): {'완료' if saved else '실패 (웹에서 직접 답해야 합니다)'}")
+
 
 def set_free(app_id):
     """가격을 무료로, 판매 지역을 전체로 정한다. 실패해도 계속한다."""
@@ -282,6 +320,7 @@ def main():
             sys.exit(f"::error::App Store Connect에 {args.bundle_id} 앱이 없습니다.")
         summary("## 심사 제출 준비")
         prepare_review(app["id"])
+        set_content_rights(app["id"])
         if args.free:
             set_free(app["id"])
         if args.ensure_iap:
