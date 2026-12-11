@@ -76,6 +76,24 @@ def find_app(identifier):
     return next((a for a in apps if a["attributes"]["bundleId"] == identifier), None)
 
 
+CONTACT_FIELDS = ("contactFirstName", "contactLastName", "contactPhone", "contactEmail")
+
+
+def borrowed_contact(app_id):
+    """같은 계정의 다른 앱에서 심사 연락처를 찾아 돌려준다. 없으면 빈 dict."""
+    apps = call("GET", "/v1/apps", {"limit": 200}, soft=True)
+    for other in (apps or {}).get("data", []):
+        if other["id"] == app_id:
+            continue
+        versions = call("GET", f"/v1/apps/{other['id']}/appStoreVersions", {"limit": 5}, soft=True)
+        for v in (versions or {}).get("data", []):
+            detail = call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail", soft=True)
+            attrs = ((detail or {}).get("data") or {}).get("attributes") or {}
+            if all(attrs.get(k) for k in CONTACT_FIELDS):
+                return {k: attrs[k] for k in CONTACT_FIELDS}
+    return {}
+
+
 def prepare_review(app_id):
     """심사 제출 전 준비: 최신 빌드 연결, 연령 등급. 실패해도 계속한다. 제출 버튼은 누르지 않는다."""
     versions = call("GET", f"/v1/apps/{app_id}/appStoreVersions", {"filter[platform]": "IOS", "limit": 10}, soft=True)
@@ -106,6 +124,11 @@ def prepare_review(app_id):
             notes = f.read().strip()
         attributes = {"notes": notes, "demoAccountRequired": False}
         detail = call("GET", f"/v1/appStoreVersions/{version_id}/appStoreReviewDetail", soft=True)
+        # 연락처가 비어 있으면 같은 계정의 다른 앱에 넣어 둔 심사 연락처를 그대로 쓴다 (값은 출력하지 않는다)
+        if not ((detail or {}).get("data") or {}).get("attributes", {}).get("contactEmail"):
+            contact = borrowed_contact(app_id)
+            attributes.update(contact)
+            summary(f"- 심사 연락처: {'다른 앱의 값을 가져옴' if contact else '가져올 값이 없음 (웹에서 직접 넣어야 합니다)'}")
         if detail and detail.get("data"):
             saved = call("PATCH", f"/v1/appStoreReviewDetails/{detail['data']['id']}", body={"data": {
                 "type": "appStoreReviewDetails", "id": detail["data"]["id"], "attributes": attributes,
