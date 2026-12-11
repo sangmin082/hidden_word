@@ -21,6 +21,6 @@ Learn the rules in a minute.
 
 Knows about 370,000 English and 390,000 Korean words. Similarity is computed on your device, so everything except online rooms works offline.
 
-No ads · No in-app purchases · No data collected
+Contains ads; a one-time purchase removes them all. In Solo the first hint is free, and further hints are unlocked by watching an ad.
 
 Word vectors: fastText (CC BY-SA 3.0)

@@ -10,10 +10,12 @@ No login or setup is needed. The first launch shows a short tutorial ("건너뛰
 The app is in Korean and English; use the language switch at the top of the home screen.
 
 3. External services
-Only online rooms use the network: a small WebSocket relay server we operate ourselves (hosted on Render, reverse-chess-server.onrender.com) forwards game moves between the players in a room and stores nothing. The app uses no third-party SDKs, analytics, ads, authentication, payment processors or AI services. Word similarity is computed entirely on the device from bundled word vectors.
+- Online rooms: a small WebSocket relay server we operate ourselves (hosted on Render, reverse-chess-server.onrender.com) forwards game moves between the players in a room and stores nothing.
+- Advertising: Google AdMob (Google Mobile Ads SDK) shows a banner at the bottom, an occasional full-screen ad when returning to the home screen or starting a new Solo word, and a rewarded ad for Solo hints after the first free hint. Google's User Messaging Platform shows a consent form where required, and the App Tracking Transparency prompt is shown at first launch.
+No analytics, authentication or AI services are used. Word similarity is computed entirely on the device from bundled word vectors.
 
 4. Accounts, purchases, user content
-None. No account registration, login or in-app purchases. Player names typed for a game are shown only to the players in that game and are not stored on a server.
+No account registration or login. One non-consumable in-app purchase, "Remove Ads" (com.veilword.game.removeads): tap "광고 제거" (Remove ads) on the home screen; "구매 복원" (Restore purchase) is next to it. Player names typed for a game are shown only to the players in that game and are not stored on a server.
 
 5. Regional differences
 None.

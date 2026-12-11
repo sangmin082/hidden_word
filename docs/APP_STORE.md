@@ -17,7 +17,7 @@ Actions → **Store** → Run workflow를 누르면:
 ## 웹에서 직접 해야 하는 것 (App Store Connect)
 
 1. **가격 및 사용 가능 여부**: 무료가 아니면 가격을 정합니다(유료는 유료 앱 계약과 은행·세금 정보가 활성이어야 함).
-2. **앱이 수집하는 개인정보**: "데이터를 수집하지 않음"을 고르고 게시합니다.
+2. **앱이 수집하는 개인정보**: 아래 "광고와 인앱 결제"대로 답하고 게시합니다.
 3. **앱 심사 정보 › 연락처**: 이름, 전화번호, 이메일(심사팀만 봄).
 4. **콘텐츠 권한**: 서드파티 콘텐츠 포함 "예" → 사용 권한 있음(fastText 단어 벡터, CC BY-SA 3.0).
 5. 내용을 훑어본 뒤 **심사에 추가 → 제출**.
@@ -33,3 +33,10 @@ Actions → **Store** → Run workflow를 누르면:
 | 연령 등급 | 4+ |
 | 지원 URL | https://github.com/sangmin082/hidden_word/blob/main/docs/SUPPORT.md |
 | 개인정보 처리방침 URL | https://github.com/sangmin082/hidden_word/blob/main/docs/PRIVACY.md |
+
+## 광고와 인앱 결제
+
+- 광고는 `src/monetize.ts`의 `AD_UNITS`와 `ios/App/App/Info.plist`의 `GADApplicationIdentifier`로 정합니다. 지금 값은 구글의 **테스트 ID**라서 수익이 나지 않습니다. AdMob에서 앱과 광고 단위(배너, 전면, 보상형)를 만든 뒤 네 값을 바꿔야 합니다.
+- 광고 제거 상품(`com.veilword.game.removeads`, 비소모성)은 Store 워크플로에서 `iap`를 켜면 만들어집니다. 심사용 스크린샷은 웹에서 직접 올리고, 첫 인앱 상품은 앱 버전과 함께 심사에 제출해야 합니다.
+- 인앱 결제는 **유료 앱 계약**과 은행·세금 정보가 활성이어야 동작합니다.
+- **앱이 수집하는 개인정보** 설문은 "수집함"으로 답합니다: 기기 ID, 대략적인 위치, 광고 데이터, 제품 상호작용, 진단(모두 서드파티 광고, 추적에 사용).

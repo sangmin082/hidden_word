@@ -8,6 +8,7 @@ import Relate from "./Relate";
 import { type Lang, type Model, loadModel } from "./sim";
 import Solo from "./Solo";
 import Tutorial from "./Tutorial";
+import { buyRemoveAds, canPurchase, maybeInterstitial, removeAdsPrice, restorePurchases, useAds } from "./monetize";
 import { type T, readStored, writeStored } from "./ui";
 
 const BOT_DELAY_MS = 900;
@@ -147,7 +148,16 @@ export default function App() {
       setStatus("failed");
     }
   };
-  const home = () => setView("home");
+  const home = () => {
+    setView("home");
+    maybeInterstitial();
+  };
+  const ads = useAds();
+  const [price, setPrice] = useState<string | null>(null);
+  const [shopNote, setShopNote] = useState("");
+  useEffect(() => {
+    if (ads) removeAdsPrice().then(setPrice);
+  }, [ads]);
 
   if (view === "tutorial") {
     return (
@@ -183,9 +193,9 @@ export default function App() {
   const busy = status === "loading";
   const modes: { key: string; title: string; sub: string; open: () => void }[] = [
     { key: "solo", title: t("modeSolo"), sub: t("modeSoloSub"), open: () => withModel(lang, () => setView("solo")) },
+    { key: "relate", title: t("modeRelate"), sub: t("modeRelateSub"), open: () => withModel(lang, () => setView("relate")) },
     { key: "local", title: t("modeLocal"), sub: t("modeLocalSub"), open: () => setView("localSetup") },
     { key: "online", title: t("modeOnline"), sub: t("modeOnlineSub"), open: () => setView("online") },
-    { key: "relate", title: t("modeRelate"), sub: t("modeRelateSub"), open: () => withModel(lang, () => setView("relate")) },
   ];
   return (
     <main className="screen home">
@@ -233,6 +243,30 @@ export default function App() {
           {t("resume")}
         </button>
       )}
+      {canPurchase && ads && (
+        <div className="shop">
+          <button
+            className="btn"
+            onClick={async () => {
+              setShopNote("");
+              if (!(await buyRemoveAds())) setShopNote(t("shopFailed"));
+            }}
+          >
+            {t("removeAds")}
+            {price && ` · ${price}`}
+          </button>
+          <button
+            className="link"
+            onClick={async () => {
+              setShopNote("");
+              setShopNote(t((await restorePurchases()) ? "shopRestored" : "shopNothing"));
+            }}
+          >
+            {t("restore")}
+          </button>
+        </div>
+      )}
+      {shopNote && <p className="muted center">{shopNote}</p>}
       <button className="link center" onClick={() => setView("tutorial")}>
         {t("tutorial")} · {t("tutorialSub")}
       </button>
