@@ -28,6 +28,48 @@ export function Timer({ seconds, onExpire }: { seconds: number; onExpire: () => 
   );
 }
 
+/** Colour band for a score: the closer to the hidden word, the hotter. */
+const heat = (pct: number) => (pct >= G.HOT ? "hot" : pct >= 80 ? "warm" : pct >= 50 ? "mid" : "cool");
+
+const GLYPHS = {
+  // target: solo challenge
+  solo: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+    </>
+  ),
+  // one phone passed between hands
+  local: (
+    <>
+      <rect x="7" y="3" width="10" height="18" rx="2.5" />
+      <path d="M11 17.5h2" />
+    </>
+  ),
+  // two linked devices
+  online: (
+    <>
+      <path d="M9.5 14.5l5-5" />
+      <path d="M13 7l1.2-1.2a3.5 3.5 0 0 1 5 5L18 12" />
+      <path d="M11 17l-1.2 1.2a3.5 3.5 0 0 1-5-5L6 12" />
+    </>
+  ),
+  // two words compared
+  relate: (
+    <>
+      <circle cx="8.5" cy="12" r="5.5" />
+      <circle cx="15.5" cy="12" r="5.5" />
+    </>
+  ),
+};
+export type GlyphName = keyof typeof GLYPHS;
+export const Glyph = ({ name }: { name: GlyphName }) => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {GLYPHS[name]}
+  </svg>
+);
+
 export function Rows({ rows, empty }: { rows: ClueRow[]; empty: string }) {
   if (!rows.length) return <p className="muted center">{empty}</p>;
   return (
@@ -40,9 +82,9 @@ export function Rows({ rows, empty }: { rows: ClueRow[]; empty: string }) {
             {c.tag && <em>{c.tag}</em>}
           </span>
           <span className="bar">
-            <span style={{ width: `${c.pct}%` }} className={c.pct >= G.HOT ? "hot" : ""} />
+            <span style={{ width: `${c.pct}%` }} className={heat(c.pct)} />
           </span>
-          <span className="pct">{c.pct}%</span>
+          <span className={`pct ${heat(c.pct)}`}>{c.pct}%</span>
         </li>
       ))}
     </ul>
