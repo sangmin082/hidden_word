@@ -1,1 +1,1 @@
-Hide a word, then give hint words. Each hint shows how close it is to your word as a percentage. Too close and you're caught; too far and nobody scores. Play solo or with friends.
+Hide a word, then give hint words. Each hint shows how close it is to your word. Too close and you're caught; too far and nobody scores. Play solo or with friends.
