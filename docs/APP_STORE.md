@@ -36,7 +36,7 @@ Actions → **Store** → Run workflow를 누르면:
 
 ## 광고와 인앱 결제
 
-- 광고는 `src/monetize.ts`의 `AD_UNITS`와 `ios/App/App/Info.plist`의 `GADApplicationIdentifier`로 정합니다. 지금 값은 구글의 **테스트 ID**라서 수익이 나지 않습니다. AdMob에서 앱과 광고 단위(배너, 전면, 보상형)를 만든 뒤 네 값을 바꿔야 합니다.
+- 광고 단위 ID는 `src/monetize.ts`의 `AD_UNITS`, AdMob 앱 ID는 `ios/App/App/Info.plist`의 `GADApplicationIdentifier`에 있습니다.
 - 광고 제거 상품(`com.veilword.game.removeads`, 비소모성)은 Store 워크플로에서 `iap`를 켜면 만들어집니다. 심사용 스크린샷은 웹에서 직접 올리고, 첫 인앱 상품은 앱 버전과 함께 심사에 제출해야 합니다.
 - 인앱 결제는 **유료 앱 계약**과 은행·세금 정보가 활성이어야 동작합니다.
 - **앱이 수집하는 개인정보** 설문은 "수집함"으로 답합니다: 기기 ID, 대략적인 위치, 광고 데이터, 제품 상호작용, 진단(모두 서드파티 광고, 추적에 사용).
