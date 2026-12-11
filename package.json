@@ -12,7 +12,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
     "@capacitor/core": "^8.6.3",
+    "@capgo/native-purchases": "^8.11.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

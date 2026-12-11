@@ -3,6 +3,7 @@ import { type FormEvent, useMemo, useState } from "react";
 import { HOT } from "./game";
 import pools from "./pools.json";
 import { type Lang, type Model, nearestWords, normalize, similarity } from "./sim";
+import { maybeInterstitial, rewarded, useAds } from "./monetize";
 import { ConfirmButton, Rows, type T, readStored, writeStored } from "./ui";
 
 type Try = { word: string; pct: number; hint: boolean };
@@ -56,12 +57,23 @@ export default function Solo({ model, lang, t, onExit }: { model: Model; lang: L
       writeStored(STATS_KEY, JSON.stringify(next));
     }
   };
-  const hint = () => {
+  const ads = useAds();
+  const [busy, setBusy] = useState(false);
+  /** The first hint for each word is free; later ones cost a rewarded ad while ads are on. */
+  const hintCostsAd = ads && hints > 0;
+  const hint = async () => {
+    if (hintCostsAd) {
+      setBusy(true);
+      const earned = await rewarded();
+      setBusy(false);
+      if (!earned) return;
+    }
     const rank = HINT_RANKS[Math.min(hints, HINT_RANKS.length - 1)];
     const pick = neighbours.slice(rank - 1).concat(neighbours).find((n) => n.pct < HOT && !tries.some((x) => x.word === n.word));
     if (pick) setTries([...tries, { ...pick, hint: true }]);
   };
   const restart = () => {
+    maybeInterstitial();
     setTarget(pickTarget(lang, target));
     setTries([]);
     setWord("");
@@ -117,8 +129,8 @@ export default function Solo({ model, lang, t, onExit }: { model: Model; lang: L
       </section>
       {!over && (
         <div className="row">
-          <button className="btn" onClick={hint}>
-            {t("soloHint")}
+          <button className="btn" disabled={busy} onClick={hint}>
+            {t(hintCostsAd ? "soloHintAd" : "soloHint")}
           </button>
           <ConfirmButton className="btn" label={t("soloGiveUp")} confirm={t("soloGiveUpConfirm")} onConfirm={() => setGaveUp(true)} />
         </div>
