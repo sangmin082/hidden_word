@@ -99,7 +99,7 @@ def prepare_review(app_id):
         summary("- 연결할 수 있는 처리 완료 빌드가 없습니다.")
 
     # 심사 메모: 연락처는 웹에서 직접 넣는다
-    notes_path = os.path.join(os.path.dirname(__file__), "..", "fastlane", "metadata", "review_information", "notes.txt")
+    notes_path = os.path.join(os.path.dirname(__file__), "..", "fastlane", "review_notes.txt")
     if os.path.exists(notes_path):
         with open(notes_path) as f:
             notes = f.read().strip()

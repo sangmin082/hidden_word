@@ -6,7 +6,7 @@ Actions → **Store** → Run workflow를 누르면:
 
 - `fastlane/metadata/`의 문안(이름, 부제, 설명, 키워드, 홍보 문구, URL, 카테고리, 저작권)을 한국어·영어로 올립니다.
 - `fastlane/screenshots/`의 6.9" 스크린샷(1320×2868, 언어별 7장)을 올립니다.
-- TestFlight의 최신 빌드를 버전에 연결하고, 심사 메모(`fastlane/metadata/review_information/notes.txt`)와 연령 등급(해당 사항 없음)을 채웁니다.
+- TestFlight의 최신 빌드를 버전에 연결하고, 심사 메모(`fastlane/review_notes.txt`)와 연령 등급(해당 사항 없음)을 채웁니다.
 - `free`를 켜면 가격을 무료로, 판매 지역을 전체로 정합니다.
 
 심사 제출 버튼은 누르지 않습니다.
