@@ -8,7 +8,7 @@ import Relate from "./Relate";
 import { type Lang, type Model, loadModel } from "./sim";
 import Solo from "./Solo";
 import Tutorial from "./Tutorial";
-import { type T, readStored, writeStored } from "./ui";
+import { Glyph, type GlyphName, type T, readStored, writeStored } from "./ui";
 
 const BOT_DELAY_MS = 900;
 const SAVE_KEY = "veilword-save-v2";
@@ -181,36 +181,40 @@ export default function App() {
   }
 
   const busy = status === "loading";
-  const modes: { title: string; sub: string; open: () => void }[] = [
-    { title: t("modeSolo"), sub: t("modeSoloSub"), open: () => withModel(lang, () => setView("solo")) },
-    { title: t("modeLocal"), sub: t("modeLocalSub"), open: () => setView("localSetup") },
-    { title: t("modeOnline"), sub: t("modeOnlineSub"), open: () => setView("online") },
-    { title: t("modeRelate"), sub: t("modeRelateSub"), open: () => withModel(lang, () => setView("relate")) },
+  const modes: { glyph: GlyphName; title: string; sub: string; open: () => void }[] = [
+    { glyph: "solo", title: t("modeSolo"), sub: t("modeSoloSub"), open: () => withModel(lang, () => setView("solo")) },
+    { glyph: "local", title: t("modeLocal"), sub: t("modeLocalSub"), open: () => setView("localSetup") },
+    { glyph: "online", title: t("modeOnline"), sub: t("modeOnlineSub"), open: () => setView("online") },
+    { glyph: "relate", title: t("modeRelate"), sub: t("modeRelateSub"), open: () => withModel(lang, () => setView("relate")) },
   ];
   return (
     <main className="screen">
-      <nav className="top">
-        <span />
-        <div className="seg">
-          {(["ko", "en"] as const).map((l) => (
-            <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
-              {l === "ko" ? "한국어" : "English"}
-            </button>
-          ))}
-        </div>
-      </nav>
       <header className="hero">
+        <div className="row between">
+          <div className="hero-art" aria-hidden>
+            {[38, 64, 96].map((w) => (
+              <i key={w} style={{ width: `${w}%` }} />
+            ))}
+          </div>
+          <div className="seg">
+            {(["ko", "en"] as const).map((l) => (
+              <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
+                {l === "ko" ? "한국어" : "English"}
+              </button>
+            ))}
+          </div>
+        </div>
         <h1>{t("title")}</h1>
         <p>{t("tagline")}</p>
       </header>
-      <div className="list">
+      <div className="tiles">
         {modes.map((m) => (
-          <button key={m.title} className="list-row" disabled={busy} onClick={m.open}>
-            <span className="grow">
-              <b>{m.title}</b>
-              <small>{m.sub}</small>
+          <button key={m.glyph} className={`tile ${m.glyph}`} disabled={busy} onClick={m.open}>
+            <span className="glyph">
+              <Glyph name={m.glyph} />
             </span>
-            <span className="chev" aria-hidden />
+            <b>{m.title}</b>
+            <small>{m.sub}</small>
           </button>
         ))}
       </div>
@@ -229,9 +233,12 @@ export default function App() {
           {t("resume")}
         </button>
       )}
-      <div className="grow" />
-      <button className="link center" onClick={() => setView("tutorial")}>
-        {t("tutorial")}
+      <button className="wide-row" onClick={() => setView("tutorial")}>
+        <span className="grow">
+          <b>{t("tutorial")}</b>
+          <small>{t("tutorialSub")}</small>
+        </span>
+        <span className="chev" aria-hidden />
       </button>
     </main>
   );
