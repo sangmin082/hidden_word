@@ -1,1 +1,1 @@
-First release.
+Updated the developer website and improved stability.
