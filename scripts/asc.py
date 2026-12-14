@@ -270,6 +270,46 @@ def set_content_rights(app_id):
     summary(f"- 콘텐츠 권한(서드파티 콘텐츠 사용, 권한 있음): {'완료' if saved else '실패 (웹에서 직접 답해야 합니다)'}")
 
 
+def submit_for_review(app_id):
+    """수정할 수 있는 App Store 버전을 심사에 제출한다."""
+    versions = call("GET", f"/v1/apps/{app_id}/appStoreVersions", {"filter[platform]": "IOS", "limit": 10}, soft=True)
+    editable = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
+    version = next((v for v in (versions or {}).get("data", []) if v["attributes"].get("appStoreState") in editable), None)
+    if version is None:
+        summary("- 심사 제출: 제출할 버전이 없습니다 (이미 제출됐거나 출시됨)")
+        return
+    # 열려 있는 제출 묶음이 있으면 쓰고, 없으면 만든다
+    open_ones = call("GET", "/v1/reviewSubmissions", {"filter[app]": app_id, "filter[platform]": "IOS",
+                                                      "filter[state]": "READY_FOR_REVIEW"}, soft=True)
+    submission = ((open_ones or {}).get("data") or [None])[0]
+    if submission is None:
+        created = call("POST", "/v1/reviewSubmissions", body={"data": {
+            "type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+            "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+        }}, soft=True)
+        submission = (created or {}).get("data")
+    if submission is None:
+        summary("- 심사 제출: 실패 (제출 묶음을 만들지 못함, 위 경고 참고)")
+        sys.exit(1)
+    items = call("GET", f"/v1/reviewSubmissions/{submission['id']}/items", soft=True)
+    if not (items or {}).get("data"):
+        added = call("POST", "/v1/reviewSubmissionItems", body={"data": {
+            "type": "reviewSubmissionItems",
+            "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": submission["id"]}},
+                              "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}},
+        }}, soft=True)
+        if added is None:
+            summary("- 심사 제출: 실패 (버전을 제출 묶음에 넣지 못함, 위 경고 참고)")
+            sys.exit(1)
+    done = call("PATCH", f"/v1/reviewSubmissions/{submission['id']}", body={"data": {
+        "type": "reviewSubmissions", "id": submission["id"], "attributes": {"submitted": True},
+    }}, soft=True)
+    if done is None:
+        summary("- 심사 제출: 실패 (위 경고 참고)")
+        sys.exit(1)
+    summary(f"- 심사 제출: {version['attributes'].get('versionString')} 제출 완료")
+
+
 def set_free(app_id):
     """가격을 무료로, 판매 지역을 전체로 정한다. 실패해도 계속한다."""
     points = call("GET", f"/v1/apps/{app_id}/appPricePoints", {"filter[territory]": "KOR", "limit": 200}, soft=True)
@@ -334,6 +374,7 @@ def main():
     parser.add_argument("--free", action="store_true", help="--prepare-review와 함께: 가격을 무료로, 판매 지역을 전체로")
     parser.add_argument("--ensure-iap", metavar="PRODUCT_ID", help="--prepare-review와 함께: 광고 제거 인앱 상품을 만든다")
     parser.add_argument("--iap-price", type=int, default=3300, help="인앱 상품의 대한민국 가격(원)")
+    parser.add_argument("--submit", action="store_true", help="--prepare-review와 함께: 마지막에 심사에 제출한다")
     parser.add_argument("--prepare-review", action="store_true", help="빌드 연결 등 심사 제출 준비만 한다")
     args = parser.parse_args()
 
@@ -348,6 +389,8 @@ def main():
             set_free(app["id"])
         if args.ensure_iap:
             ensure_remove_ads(app["id"], args.ensure_iap, args.iap_price)
+        if args.submit:
+            submit_for_review(app["id"])
         return
 
     ensure_bundle_id(args.bundle_id, args.name)
