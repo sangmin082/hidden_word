@@ -310,6 +310,24 @@ def submit_for_review(app_id):
     summary(f"- 심사 제출: {version['attributes'].get('versionString')} 제출 완료")
 
 
+def release_pending(app_id):
+    """심사를 통과해 '개발자 출시 대기 중'인 버전을 출시한다."""
+    versions = call("GET", f"/v1/apps/{app_id}/appStoreVersions",
+                    {"filter[platform]": "IOS", "filter[appStoreState]": "PENDING_DEVELOPER_RELEASE"}, soft=True)
+    version = ((versions or {}).get("data") or [None])[0]
+    if version is None:
+        summary("- 출시: 개발자 출시 대기 중인 버전이 없습니다")
+        return
+    done = call("POST", "/v1/appStoreVersionReleaseRequests", body={"data": {
+        "type": "appStoreVersionReleaseRequests",
+        "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}},
+    }}, soft=True)
+    if done is None:
+        summary("- 출시: 실패 (위 경고 참고)")
+        sys.exit(1)
+    summary(f"- 출시: {version['attributes'].get('versionString')} 출시 요청 완료")
+
+
 def set_free(app_id):
     """가격을 무료로, 판매 지역을 전체로 정한다. 실패해도 계속한다."""
     points = call("GET", f"/v1/apps/{app_id}/appPricePoints", {"filter[territory]": "KOR", "limit": 200}, soft=True)
@@ -375,8 +393,17 @@ def main():
     parser.add_argument("--ensure-iap", metavar="PRODUCT_ID", help="--prepare-review와 함께: 광고 제거 인앱 상품을 만든다")
     parser.add_argument("--iap-price", type=int, default=3300, help="인앱 상품의 대한민국 가격(원)")
     parser.add_argument("--submit", action="store_true", help="--prepare-review와 함께: 마지막에 심사에 제출한다")
+    parser.add_argument("--release", action="store_true", help="개발자 출시 대기 중인 버전을 출시하고 끝낸다")
     parser.add_argument("--prepare-review", action="store_true", help="빌드 연결 등 심사 제출 준비만 한다")
     args = parser.parse_args()
+
+    if args.release:
+        app = find_app(args.bundle_id)
+        if app is None:
+            sys.exit(f"::error::App Store Connect에 {args.bundle_id} 앱이 없습니다.")
+        summary("## 출시")
+        release_pending(app["id"])
+        return
 
     if args.prepare_review:
         app = find_app(args.bundle_id)

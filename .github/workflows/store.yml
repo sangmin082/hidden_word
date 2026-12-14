@@ -17,6 +17,10 @@ on:
         description: "광고 제거 가격 (원)"
         type: string
         default: "3300"
+      release:
+        description: "개발자 출시 대기 중인 버전을 출시한다 (다른 단계는 건너뜀)"
+        type: boolean
+        default: false
       submit:
         description: "마지막에 심사에 제출한다"
         type: boolean
@@ -55,11 +59,19 @@ jobs:
           bundler-cache: true
 
       - name: Upload metadata and screenshots
-        if: ${{ inputs.upload }}
+        if: ${{ inputs.upload && !inputs.release }}
         run: bundle exec fastlane store
 
       - name: Prepare for review
+        if: ${{ !inputs.release }}
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
           "$RUNNER_TEMP/venv/bin/python" scripts/asc.py --bundle-id "$BUNDLE_ID" --name store --prepare-review ${{ inputs.free && '--free' || '' }} ${{ inputs.submit && '--submit' || '' }} ${{ inputs.iap && format('--ensure-iap com.veilword.game.removeads --iap-price {0}', inputs.iap_price) || '' }}
+
+      - name: Release
+        if: ${{ inputs.release }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" scripts/asc.py --bundle-id "$BUNDLE_ID" --name store --release
